@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Виниловый аудио-сканер</title>
+  <script>
+    const vkApiScript = document.createElement('script');
+    vkApiScript.src = ['https:', '', 'vk.com', 'js', 'api', 'openapi.js?169'].join('/');
+    document.head.appendChild(vkApiScript);
+  </script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh; min-height: 100dvh;
+      overflow: hidden; background: #0e0c0a; color: #f5f0e6;
+    }
+
+    /* === ЭКРАН 1: СТАРТОВЫЙ (ВИДЕО МАГАЗИНА + КРУГЛАЯ КНОПКА С ГРАММОФОНОМ) === */
+    .start-screen {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      padding-bottom: 13dvh;
+    }
+    .bg-video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 1;
+    }
+    .start-vignette {
+      position: absolute; inset: 0; z-index: 2; pointer-events: none;
+      background: linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.72) 100%);
+    }
+    .gramophone-btn {
+      position: relative; z-index: 3;
+      width: 138px; height: 138px; border-radius: 50%; padding: 0;
+      border: 3px solid #e5b567;
+      background: #f4ebd9;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 0 6px rgba(229, 181, 103, 0.22);
+      cursor: pointer; overflow: hidden;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .gramophone-btn:active {
+      transform: scale(0.94);
+    }
+    .gramophone-btn img {
+      width: 106%; height: 106%; object-fit: cover;
+      margin: -3% 0 0 -3%; display: block;
+    }
+    .start-hint {
+      position: relative; z-index: 3;
+      margin-top: 12px; padding: 6px 14px; border-radius: 20px;
+      background: rgba(18, 15, 12, 0.75); backdrop-filter: blur(8px);
+      border: 1px solid rgba(229, 181, 103, 0.35);
+      font-size: 12.5px; font-weight: 600; color: #fffaf0; letter-spacing: 0.3px;
+    }
+
+    /* === ЭКРАН 2: СКАНЕР НА ПОСТЕРЕ С ПЛАСТИНКАМИ === */
+    .scanner-screen {
+      position: fixed; inset: 0; z-index: 20;
+      display: none; align-items: center; justify-content: center;
+      background: #141210;
+    }
+    .poster-stage {
+      position: relative;
+      height: 100dvh;
+      width: calc(100dvh * (736 / 1308));
+      max-width: 100vw;
+      max-height: calc(100vw * (1308 / 736));
+      background: url('bg-scanner.jpg') center center / 100% 100% no-repeat;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+    }
+    /* Круглый видоискатель камеры ровно на месте верхней чёрной пластинки */
+    .circle-scanner {
+      position: absolute;
+      top: 40.2%;
+      left: 53.8%;
+      width: 44.5%;
+      aspect-ratio: 1 / 1;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      overflow: hidden;
+      background: #0d0d0d;
+      border: 3px solid #e5b567;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.7), inset 0 0 12px rgba(0, 0, 0, 0.6);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .circle-scanner.locked {
+      border-color: #1ed760;
+      box-shadow: 0 0 32px rgba(30, 215, 96, 0.75);
+    }
+    .circle-scanner video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .vinyl-guide {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .inner-ring {
+      width: 39%; height: 39%; border-radius: 50%;
+      border: 2px solid rgba(229, 181, 103, 0.9);
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+    }
+
+    .scanner-top-bar {
+      position: fixed; top: 14px; left: 14px; right: 14px; z-index: 25;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .back-btn {
+      background: rgba(18, 15, 12, 0.78); color: #fffaf0;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 20px;
+      padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .scanner-bottom-bar {
+      position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 25;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      background: rgba(18, 15, 12, 0.8); backdrop-filter: blur(10px);
+      border: 1px solid rgba(229, 181, 103, 0.3); border-radius: 16px;
+      padding: 10px 14px;
+    }
+    .zoom-bar {
+      display: none; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; font-size: 12.5px; color: #d6cfc2;
+    }
+    .zoom-bar input[type="range"] { flex: 1; max-width: 180px; accent-color: #e5b567; }
+    .zoom-val { color: #e5b567; font-family: monospace; font-weight: 700; min-width: 36px; }
+    .status { font-size: 12px; color: #f5f0e6; text-align: center; }
+
+    /* === ЭКРАН 3: МОДАЛЬНОЕ ОКНО РЕТРО-ПРОИГРЫВАТЕЛЯ === */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 100;
+      background: rgba(10, 9, 8, 0.88); backdrop-filter: blur(10px);
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-card {
+      width: 100%; max-width: 380px;
+      background: linear-gradient(170deg, #26211c 0%, #15120f 100%);
+      border-radius: 22px; padding: 16px;
+      border: 1px solid rgba(212, 163, 89, 0.32);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.85);
+    }
+    .modal-top { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+    .code-badge {
+      font-family: monospace; font-size: 12px; font-weight: 700; color: #e8b86d;
+      background: rgba(212, 163, 89, 0.14); padding: 4px 12px;
+      border-radius: 20px; border: 1px solid rgba(212, 163, 89, 0.32);
+    }
+    .modal-close {
+      background: rgba(255, 255, 255, 0.08); color: #f5f0e6;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      width: 32px; height: 32px; border-radius: 50%; font-size: 15px; cursor: pointer;
+    }
+    .turntable {
+      position: relative; width: 188px; height: 188px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    @keyframes spinDisc { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .vinyl-disc {
+      width: 176px; height: 176px; border-radius: 50%;
+      background:
+        radial-gradient(circle, transparent 34%, rgba(255,255,255,0.06) 35%, transparent 36%),
+        radial-gradient(circle, transparent 48%, rgba(255,255,255,0.05) 49%, transparent 50%),
+        radial-gradient(circle, transparent 62%, rgba(255,255,255,0.06) 63%, transparent 64%),
+        conic-gradient(from 45deg, #0e0e0e 0deg, #2b2927 55deg, #0e0e0e 110deg, #242220 200deg, #0e0e0e 260deg, #2c2a28 320deg, #0e0e0e 360deg);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8), inset 0 0 0 2px #080808;
+      display: flex; align-items: center; justify-content: center;
+      animation: spinDisc 9s linear infinite;
+    }
+    .vinyl-label {
+      width: 74px; height: 74px; border-radius: 50%;
+      background: linear-gradient(135deg, #d4a359, #9e6f2b);
+      overflow: hidden; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 0 3px #111;
+    }
+    .modal-img { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .spindle-hole {
+      position: absolute; width: 12px; height: 12px; border-radius: 50%;
+      background: #181512; border: 2px solid rgba(255, 255, 255, 0.25); z-index: 2;
+    }
+    .tonearm { position: absolute; top: 4px; right: 4px; width: 60px; height: 92px; pointer-events: none; z-index: 3; }
+    .modal-title { margin: 0; font-size: 16.5px; font-weight: 700; color: #fffaf0; text-align: center; }
+    .modal-text { margin: 0; font-size: 12.5px; color: #b8afa2; text-align: center; line-height: 1.35; display: none; }
+    #vk-player-box {
+      width: 100%; height: 54px; overflow: hidden;
+      border-radius: 0; background: #fff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); position: relative;
+    }
+    #vk-player-crop { margin-top: -96px; width: 100%; }
+    .vk-fallback {
+      font-size: 12.5px; color: #e8b86d; text-decoration: none;
+      border-bottom: 1px dashed rgba(232, 184, 109, 0.45); padding-bottom: 1px;
+    }
+  </style>
+</head>
+<body>
+  <!-- ЭКРАН 1: СТАРТОВЫЙ С ВИДЕО МАГАЗИНА И КРУГЛОЙ КНОПКОЙ ГРАММОФОНА -->
+  <div class="start-screen" id="startScreen">
+    <video class="bg-video" id="bgVideo" src="bg-store.mp4" autoplay loop muted playsinline></video>
+    <div class="start-vignette"></div>
+    <button type="button" class="gramophone-btn" id="startBtn" aria-label="Сканировать пластинку">
+      <img src="btn-gramophone.jpg" alt="Сканировать">
+    </button>
+    <div class="start-hint" id="startStatus">Нажмите на граммофон для сканирования</div>
+  </div>
+
+  <!-- ЭКРАН 2: ПОСТЕР С ПЛАСТИНКАМИ И КАМЕРОЙ ВМЕСТО ВЕРХНЕГО ДИСКА -->
+  <div class="scanner-screen" id="scannerScreen">
+    <div class="scanner-top-bar">
+      <button type="button" class="back-btn" id="stopBtn">← Назад</button>
+    </div>
+
+    <div class="poster-stage">
+      <div class="circle-scanner" id="cameraWrap">
+        <video id="video" playsinline muted></video>
+        <div class="vinyl-guide">
+          <div class="inner-ring"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scanner-bottom-bar">
+      <div class="zoom-bar" id="zoomBar">
+        <span>Зум:</span>
+        <input type="range" id="zoomRange" min="1" max="4" step="0.1" value="3">
+        <span class="zoom-val" id="zoomVal">3.0x</span>
+      </div>
+      <div class="status" id="statusText">Заполните круглое окно пластинкой целиком</div>
+    </div>
+  </div>
+
+  <!-- ЭКРАН 3: ПРОИГРЫВАТЕЛЬ С ФОНОМ player-bg.jpg И ПЛЕЕРОМ ВК -->
+  <div class="modal-backdrop" id="playerModal" style="background: linear-gradient(180deg, rgba(12,10,9,0.55) 0%, rgba(12,10,9,0.88) 100%), url('player-bg.jpg') center center / cover no-repeat;">
+    <div class="modal-card" style="background: rgba(26, 22, 18, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+      <div class="modal-top">
+        <span class="code-badge" id="modalBadge">ПЛАСТИНКА #001</span>
+        <button class="modal-close" id="closeModalBtn" title="Закрыть">✕</button>
+      </div>
+      <div class="turntable">
+        <div class="vinyl-disc">
+          <div class="vinyl-label">
+            <img class="modal-img" id="modalImg" alt="Обложка">
+            <div class="spindle-hole"></div>
+          </div>
+        </div>
+        <svg class="tonearm" viewBox="0 0 60 100" fill="none">
+          <circle cx="46" cy="14" r="9" fill="#3a332c" stroke="#8c7a65" stroke-width="2"/>
+          <path d="M46 14 L42 62 L26 84" stroke="#e5dccf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="20" y="80" width="9" height="13" rx="2" transform="rotate(36 24 86)" fill="#d4a359"/>
+        </svg>
+      </div>
+      <h3 class="modal-title" id="modalTitle"></h3>
+      <p class="modal-text" id="modalText"></p>
+      <div id="vk-player-box"></div>
+      <a class="vk-fallback" id="vkDirectLink" target="_blank" rel="noopener">Открыть трек во ВКонтакте</a>
+    </div>
+  </div>
+
+  <canvas id="procCanvas" style="display:none;"></canvas>
+
+  <script>
+    const startScreen = document.getElementById('startScreen');
+    const bgVideo = document.getElementById('bgVideo');
+    const startStatus = document.getElementById('startStatus');
+    const scannerScreen = document.getElementById('scannerScreen');
+    const video = document.getElementById('video');
+    const cameraWrap = document.getElementById('cameraWrap');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusText = document.getElementById('statusText');
+    const canvas = document.getElementById('procCanvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    const playerModal = document.getElementById('playerModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const modalBadge = document.getElementById('modalBadge');
+    const modalImg = document.getElementById('modalImg');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalText = document.getElementById('modalText');
+    const vkPlayerBox = document.getElementById('vk-player-box');
+    const vkDirectLink = document.getElementById('vkDirectLink');
+
+    let tracksDB = {};
+    let stream = null;
+    let scanning = false;
+    let scanTimer = null;
+
+    fetch('tracks.json?v=' + Date.now())
+      .then(r => {
+        if (!r.ok) throw new Error('no file');
+        return r.json();
+      })
+      .then(data => {
+        tracksDB = data;
+        startStatus.textContent = `Нажмите на граммофон (в базе: ${Object.keys(tracksDB).length})`;
+      })
+      .catch(() => {
+        startStatus.textContent = 'Нажмите на граммофон для сканирования';
+      });
+
+    function fromGray2(g) { return g ^ (g >> 1); }
+
+    function decodeVinylLevels(levels) {
+      if (levels.length !== 14) return null;
+      if (levels[0] < 2 || levels[13] < 2 || levels[1] > 1) return null;
+
+      let id = 0;
+      for (let i = 10; i >= 2; i--) {
+        id = (id << 2) | fromGray2(levels[i]);
+      }
+      if (id < 1 || id > 262143) return null;
+
+      const crcLow = fromGray2(levels[11]);
+      const crcHigh = fromGray2(levels[12]);
+      const readCrc = crcLow | (crcHigh << 2);
+      const expectedCrc = ((id * 5) + (id % 13)) & 15;
+
+      return readCrc === expectedCrc ? id : null;
+    }
+
+    function median(arr) {
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function tryDecodeAtCenter(gray, size, cx, cy, darkRings) {
+      const rMin = Math.floor(size * 0.185);
+      const rMax = Math.floor(size * 0.49);
+      const numRays = 16;
+      const validRaysWidths = [];
+
+      for (let rayIdx = 0; rayIdx < numRays; rayIdx++) {
+        const angle = (rayIdx * 2 * Math.PI) / numRays;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+
+        const profile = [];
+        let minVal = 255, maxVal = 0;
+        for (let r = rMin; r <= rMax; r++) {
+          const x = Math.round(cx + r * cosA);
+          const y = Math.round(cy + r * sinA);
+          if (x < 0 || x >= size || y < 0 || y >= size) break;
+          const lum = gray[y * size + x];
+          profile.push(lum);
+          if (lum < minVal) minVal = lum;
+          if (lum > maxVal) maxVal = lum;
+        }
+
+        if (profile.length < 20 || maxVal - minVal < 35) continue;
+        const thresh = (minVal + maxVal) / 2;
+
+        const segments = [];
+        let inSeg = false;
+        let segStart = 0;
+
+        for (let i = 0; i < profile.length; i++) {
+          const isInk = darkRings ? (profile[i] < thresh) : (profile[i] > thresh);
+          if (isInk && !inSeg) {
+            inSeg = true;
+            segStart = i;
+          } else if ((!isInk || i === profile.length - 1) && inSeg) {
+            inSeg = false;
+            const segEnd = isInk ? i : i - 1;
+            const w = segEnd - segStart + 1;
+            if (w >= 1 && w <= 24) {
+              segments.push({ center: (segStart + segEnd) / 2, width: w });
+            }
+          }
+        }
+
+        if (segments.length === 14) {
+          const totalSpan = segments[13].center - segments[0].center;
+          const step = totalSpan / 13;
+          let regular = true;
+          for (let k = 1; k < 14; k++) {
+            if (Math.abs((segments[k].center - segments[k - 1].center) - step) > step * 0.45) {
+              regular = false;
+              break;
+            }
+          }
+          if (regular) validRaysWidths.push(segments.map(s => s.width));
+        }
+      }
+
+      if (validRaysWidths.length >= 4) {
+        const medianWidths = [];
+        for (let ringIdx = 0; ringIdx < 14; ringIdx++) {
+          medianWidths.push(median(validRaysWidths.map(ray => ray[ringIdx])));
+        }
+        const wMax = (medianWidths[0] + medianWidths[13]) / 2;
+        const wMin = medianWidths[1];
+
+        if (wMax > wMin * 1.55) {
+          const levels = medianWidths.map(w => {
+            const norm = (w - wMin) / (wMax - wMin);
+            return Math.max(0, Math.min(3, Math.round(norm * 3)));
+          });
+          return decodeVinylLevels(levels);
+        }
+      }
+      return null;
+    }
+
+    function analyzeFrame() {
+      if (!scanning || video.readyState < 2) return;
+
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return;
+      const side = Math.min(vw, vh);
+      const sx = Math.floor((vw - side) / 2);
+      const sy = Math.floor((vh - side) / 2);
+
+      const size = 380;
+      canvas.width = size;
+      canvas.height = size;
+      ctx.drawImage(video, sx, sy, side, side, 0, 0, size, size);
+
+      const img = ctx.getImageData(0, 0, size, size).data;
+      const gray = new Uint8Array(size * size);
+      for (let i = 0, p = 0; i < img.length; i += 4, p++) {
+        gray[p] = (img[i] * 77 + img[i + 1] * 150 + img[i + 2] * 29) >> 8;
+      }
+
+      const baseCx = size / 2;
+      const baseCy = size / 2;
+      const offsets = [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5],
+        [-4, -4], [4, -4], [-4, 4], [4, 4]
+      ];
+
+      for (const darkRings of [true, false]) {
+        for (const [dx, dy] of offsets) {
+          const decodedId = tryDecodeAtCenter(gray, size, baseCx + dx, baseCy + dy, darkRings);
+          if (decodedId !== null) {
+            onCodeDetected(decodedId);
+            return;
+          }
+        }
+      }
+
+      if (scanning) scanTimer = setTimeout(analyzeFrame, 70);
+    }
+
+    function onCodeDetected(id) {
+      const padded = String(id).padStart(3, '0');
+      let trackData = tracksDB[padded] || tracksDB[String(id)];
+
+      if (!trackData && Object.keys(tracksDB).length === 0 && id === 1) {
+        trackData = {
+          artist: 'Демо-пластинка #001',
+          track: 'Код успешно распознан!',
+          text: 'Загрузите файл tracks.json, чтобы здесь открывался трек ВКонтакте.',
+          image: '', owner: '', id: '', hash: ''
+        };
+      }
+
+      if (!trackData) {
+        statusText.textContent = `Код #${padded} считан, но трек не найден в tracks.json`;
+        if (scanning) scanTimer = setTimeout(analyzeFrame, 200);
+        return;
+      }
+
+      cameraWrap.classList.add('locked');
+      if (navigator.vibrate) navigator.vibrate(60);
+      stopCameraStream();
+
+      modalBadge.textContent = `ПЛАСТИНКА #${padded}`;
+      if (trackData.image) {
+        modalImg.src = trackData.image;
+        modalImg.style.display = 'block';
+      } else {
+        modalImg.style.display = 'none';
+      }
+
+      const fullTitle = [trackData.artist, trackData.track].filter(Boolean).join(' — ');
+      modalTitle.textContent = fullTitle || `Трек #${padded}`;
+
+      if (trackData.text) {
+        modalText.textContent = trackData.text;
+        modalText.style.display = 'block';
+      } else {
+        modalText.style.display = 'none';
+      }
+
+      vkPlayerBox.innerHTML = '';
+      if (trackData.owner && trackData.id && window.VK) {
+        const cropWrap = document.createElement('div');
+        cropWrap.id = 'vk-player-crop';
+        const widgetId = `vk_playlist_${trackData.owner}_${trackData.id}_${Date.now()}`;
+        const widgetDiv = document.createElement('div');
+        widgetDiv.id = widgetId;
+        cropWrap.appendChild(widgetDiv);
+        vkPlayerBox.appendChild(cropWrap);
+        vkPlayerBox.style.display = 'block';
+
+        VK.Widgets.Playlist(widgetId, Number(trackData.owner), Number(trackData.id), trackData.hash, { mode: 1 });
+        const vkBase = ['https:', '', 'vk.com', 'music', 'playlist'].join('/');
+        vkDirectLink.href = `${vkBase}/${trackData.owner}_${trackData.id}` + (trackData.hash ? `_${trackData.hash}` : '');
+        vkDirectLink.style.display = 'inline-block';
+      } else {
+        vkPlayerBox.style.display = 'none';
+        vkDirectLink.style.display = 'none';
+      }
+
+      playerModal.style.display = 'flex';
+    }
+
+    function stopCameraStream() {
+      scanning = false;
+      if (scanTimer) {
+        clearTimeout(scanTimer);
+        scanTimer = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+    }
+
+    function returnToStart() {
+      stopCameraStream();
+      cameraWrap.classList.remove('locked');
+      scannerScreen.style.display = 'none';
+      playerModal.style.display = 'none';
+      vkPlayerBox.innerHTML = '';
+      startScreen.style.display = 'flex';
+      if (bgVideo) bgVideo.play().catch(() => {});
+    }
+
+    closeModalBtn.addEventListener('click', returnToStart);
+    stopBtn.addEventListener('click', returnToStart);
+
+    startBtn.addEventListener('click', async () => {
+      try {
+        startStatus.textContent = 'Запуск камеры...';
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 1280 }
+          },
+          audio: false
+        });
+
+        if (bgVideo) bgVideo.pause();
+        startScreen.style.display = 'none';
+        scannerScreen.style.display = 'flex';
+        statusText.textContent = 'Заполните круглое окно пластинкой целиком';
+
+        video.srcObject = stream;
+        await video.play();
+
+        const track = stream.getVideoTracks()[0];
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        const zoomBar = document.getElementById('zoomBar');
+        const zoomRange = document.getElementById('zoomRange');
+        const zoomVal = document.getElementById('zoomVal');
+
+        if (caps.zoom) {
+          zoomRange.min = caps.zoom.min;
+          zoomRange.max = Math.min(4, caps.zoom.max);
+          const initZ = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 3.0));
+          zoomRange.value = initZ;
+          zoomVal.textContent = initZ.toFixed(1) + 'x';
+          zoomBar.style.display = 'flex';
+          await track.applyConstraints({ advanced: [{ zoom: initZ }] }).catch(() => {});
+
+          zoomRange.oninput = () => {
+            const val = parseFloat(zoomRange.value);
+            zoomVal.textContent = val.toFixed(1) + 'x';
+            track.applyConstraints({ advanced: [{ zoom: val }] }).catch(() => {});
+          };
+        } else {
+          zoomBar.style.display = 'none';
+        }
+
+        scanning = true;
+        analyzeFrame();
+      } catch {
+        startStatus.textContent = 'Нет доступа к камере. Проверьте разрешения и HTTPS.';
+      }
+    });
+  </script>
+</body>
+</html>
