@@ -16,27 +16,24 @@
       overflow: hidden; background: #0e0c0a; color: #f5f0e6;
     }
 
-    /* === ЭКРАН 1: СТАРТОВЫЙ === */
+    /* === ЭКРАН 1: СТАРТОВЫЙ (ЧИСТОЕ ВИДЕО БЕЗ ЗАТЕНЕНИЯ) === */
     .start-screen {
       position: fixed; inset: 0; z-index: 10;
       display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-      padding-bottom: 14dvh;
+      padding-bottom: calc(14dvh + 20px);
     }
     .bg-video {
       position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: cover; z-index: 1;
     }
-    .start-vignette {
-      position: absolute; inset: 0; z-index: 2; pointer-events: none;
-      background: linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.68) 100%);
-    }
-    /* Уменьшена на 25% (104px вместо 138px), без служебного текста */
     .gramophone-btn {
       position: relative; z-index: 3;
       width: 104px; height: 104px; border-radius: 50%; padding: 0;
       border: 2.5px solid #e5b567;
       background: #f4ebd9;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 0 5px rgba(229, 181, 103, 0.22);
+      box-shadow:
+        0 18px 38px rgba(0, 0, 0, 0.95),
+        0 6px 24px rgba(0, 0, 0, 0.9);
       cursor: pointer; overflow: hidden;
       transition: transform 0.18s ease;
     }
@@ -59,21 +56,20 @@
       max-width: 100vw;
       max-height: calc(100vw * (1308 / 736));
       background: url('bg-scanner.jpg') center center / 100% 100% no-repeat;
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
     }
-    /* Точное перекрытие верхней чёрной пластинки */
+    /* Увеличенное окно сканера, полностью перекрывающее верхнюю пластинку */
     .circle-scanner {
       position: absolute;
-      top: 38.8%;
-      left: 57.6%;
-      width: 53.5%;
+      top: 38.6%;
+      left: 57.8%;
+      width: 59%;
       aspect-ratio: 1 / 1;
       transform: translate(-50%, -50%);
       border-radius: 50%;
       overflow: hidden;
       background: #141210;
-      border: 3px solid #e5b567;
-      box-shadow: 0 0 24px rgba(0, 0, 0, 0.75), inset 0 0 14px rgba(0, 0, 0, 0.7);
+      border: 3px solid #dfa338;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.75);
       transition: border-color 0.15s, box-shadow 0.15s;
     }
     .circle-scanner.locked {
@@ -81,22 +77,54 @@
       box-shadow: 0 0 32px rgba(30, 215, 96, 0.75);
     }
     .circle-scanner video {
-      width: 100%; height: 100%; object-fit: cover; display: block;
+      width: 100%; height: 100%; object-fit: cover; display: none;
     }
+    /* Заглушка выключенной камеры с круговой надписью */
     .camera-off-stub {
       position: absolute; inset: 0;
-      display: none; flex-direction: column; align-items: center; justify-content: center;
-      background: radial-gradient(circle, #24201c 0%, #110f0d 100%);
-      color: #a89f91; font-size: 11.5px; text-align: center; padding: 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle, #231f1b 0%, #110f0d 100%);
+    }
+    .camera-off-stub svg {
+      width: 100%; height: 100%;
     }
     .vinyl-guide {
       position: absolute; inset: 0; pointer-events: none;
-      display: flex; align-items: center; justify-content: center;
+      display: none; align-items: center; justify-content: center;
     }
     .inner-ring {
       width: 39%; height: 39%; border-radius: 50%;
-      border: 2px solid rgba(229, 181, 103, 0.9);
+      border: 2px solid rgba(223, 163, 56, 0.95);
       box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Жёлтая круглая кнопка камеры строго на яблоке нижней пластинки */
+    .cam-apple-btn {
+      position: absolute;
+      top: 69.4%;
+      left: 31.2%;
+      width: 17.5%;
+      aspect-ratio: 1 / 1;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: #dfa338;
+      color: #ffffff;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+      z-index: 24;
+    }
+    .cam-apple-btn:active {
+      transform: translate(-50%, -50%) scale(0.92);
+    }
+    .cam-apple-btn.active {
+      background: #c88d24;
+      box-shadow: 0 0 0 4px rgba(223, 163, 56, 0.45), 0 4px 14px rgba(0, 0, 0, 0.6);
+    }
+    .cam-apple-btn svg {
+      width: 52%; height: 52%;
     }
 
     .scanner-top-bar {
@@ -105,41 +133,27 @@
     }
     .help-btn {
       background: rgba(18, 15, 12, 0.8); color: #fffaf0;
-      border: 1px solid rgba(229, 181, 103, 0.4); border-radius: 20px;
+      border: 1px solid rgba(223, 163, 56, 0.45); border-radius: 20px;
       padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
       backdrop-filter: blur(8px);
     }
 
+    /* Аккуратная компактная полоска зума внизу */
     .scanner-bottom-bar {
-      position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 25;
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      background: rgba(18, 15, 12, 0.82); backdrop-filter: blur(10px);
-      border: 1px solid rgba(229, 181, 103, 0.35); border-radius: 18px;
-      padding: 10px 14px 12px;
+      position: fixed; bottom: 16px; left: 20px; right: 20px; z-index: 25;
+      max-width: 360px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(18, 15, 12, 0.8); backdrop-filter: blur(10px);
+      border: 1px solid rgba(223, 163, 56, 0.35); border-radius: 24px;
+      padding: 9px 16px;
     }
-    .cam-toggle-btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 8px 18px; border-radius: 22px;
-      background: rgba(229, 181, 103, 0.16);
-      border: 1px solid rgba(229, 181, 103, 0.55);
-      color: #fffaf0; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .cam-toggle-btn.off {
-      background: linear-gradient(135deg, #e5b567 0%, #c6903e 100%);
-      color: #18130c; border-color: transparent;
-    }
-    .cam-toggle-btn svg { width: 17px; height: 17px; }
-
     .zoom-bar {
       display: flex; align-items: center; justify-content: center; gap: 10px;
-      width: 100%; font-size: 12.5px; color: #d6cfc2;
+      width: 100%; font-size: 12.5px;
     }
-    .zoom-bar input[type="range"] { flex: 1; max-width: 180px; accent-color: #e5b567; }
+    .zoom-bar input[type="range"] { flex: 1; accent-color: #dfa338; margin: 0; }
     .zoom-min, .zoom-val {
-      color: #e5b567; font-family: monospace; font-weight: 700; min-width: 40px; text-align: center;
-    }
-    .focus-label {
-      font-size: 12px; font-weight: 600; letter-spacing: 0.4px; color: #f5f0e6; text-align: center;
+      color: #dfa338; font-family: monospace; font-weight: 700; min-width: 42px; text-align: center;
     }
 
     /* === МОДАЛЬНОЕ ОКНО: ИНФОРМАЦИЯ (СПРАВКА) === */
@@ -152,24 +166,22 @@
       width: 100%; max-width: 370px;
       background: linear-gradient(170deg, #26211c 0%, #15120f 100%);
       border-radius: 22px; padding: 20px;
-      border: 1px solid rgba(212, 163, 89, 0.35);
+      border: 1px solid rgba(223, 163, 56, 0.35);
       color: #f5f0e6; box-shadow: 0 24px 50px rgba(0,0,0,0.85);
     }
     .info-header {
       display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
     }
-    .info-header h2 { margin: 0; font-size: 18px; color: #e8b86d; }
+    .info-header h2 { margin: 0; font-size: 18px; color: #dfa338; }
     .info-body { font-size: 13.5px; line-height: 1.5; color: #d6cfc2; }
     .info-body ol { padding-left: 18px; margin: 8px 0 0; }
     .info-body li { margin-bottom: 8px; }
 
-    /* === ЭКРАН 3: ПОЛНОЭКРАННОЕ МОДАЛЬНОЕ ОКНО ПРОИГРЫВАТЕЛЯ === */
+    /* === ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР (ЧИСТОЕ ФОТО player-bg.jpg БЕЗ ЗАТЕНЕНИЯ) === */
     .player-fullscreen {
       display: none; position: fixed; inset: 0; z-index: 100;
       width: 100%; height: 100dvh;
-      background:
-        linear-gradient(180deg, rgba(12,10,9,0.45) 0%, rgba(12,10,9,0.72) 55%, rgba(12,10,9,0.92) 100%),
-        url('player-bg.jpg') center center / cover no-repeat;
+      background: url('player-bg.jpg') center center / cover no-repeat;
       flex-direction: column; justify-content: space-between;
       padding: 16px;
     }
@@ -177,116 +189,101 @@
       width: 100%; display: flex; justify-content: space-between; align-items: center;
     }
     .code-badge {
-      font-family: monospace; font-size: 12px; font-weight: 700; color: #e8b86d;
+      font-family: monospace; font-size: 12px; font-weight: 700; color: #dfa338;
       background: rgba(18, 15, 12, 0.78); backdrop-filter: blur(8px);
       padding: 6px 14px; border-radius: 20px;
-      border: 1px solid rgba(212, 163, 89, 0.4);
+      border: 1px solid rgba(223, 163, 56, 0.4);
     }
     .modal-close {
       background: rgba(18, 15, 12, 0.78); color: #f5f0e6;
-      border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.25); backdrop-filter: blur(8px);
       width: 34px; height: 34px; border-radius: 50%; font-size: 15px; cursor: pointer;
-    }
-    .player-center {
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
-      margin: auto 0;
-    }
-    .turntable {
-      position: relative; width: 196px; height: 196px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    @keyframes spinDisc { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    .vinyl-disc {
-      width: 184px; height: 184px; border-radius: 50%;
-      background:
-        radial-gradient(circle, transparent 34%, rgba(255,255,255,0.06) 35%, transparent 36%),
-        radial-gradient(circle, transparent 48%, rgba(255,255,255,0.05) 49%, transparent 50%),
-        radial-gradient(circle, transparent 62%, rgba(255,255,255,0.06) 63%, transparent 64%),
-        conic-gradient(from 45deg, #0e0e0e 0deg, #2b2927 55deg, #0e0e0e 110deg, #242220 200deg, #0e0e0e 260deg, #2c2a28 320deg, #0e0e0e 360deg);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85), inset 0 0 0 2px #080808;
-      display: flex; align-items: center; justify-content: center;
-      animation: spinDisc 9s linear infinite;
-    }
-    .vinyl-label {
-      width: 76px; height: 76px; border-radius: 50%;
-      background: linear-gradient(135deg, #d4a359, #9e6f2b);
-      overflow: hidden; position: relative;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 0 3px #111;
-    }
-    .modal-img { width: 100%; height: 100%; object-fit: cover; display: none; }
-    .spindle-hole {
-      position: absolute; width: 12px; height: 12px; border-radius: 50%;
-      background: #181512; border: 2px solid rgba(255, 255, 255, 0.25); z-index: 2;
-    }
-    .tonearm { position: absolute; top: 4px; right: 4px; width: 62px; height: 96px; pointer-events: none; z-index: 3; }
-    .modal-title {
-      margin: 0; font-size: 18px; font-weight: 700; color: #fffaf0; text-align: center;
-      text-shadow: 0 2px 10px rgba(0,0,0,0.8);
-    }
-    .modal-text {
-      margin: 0; font-size: 13px; color: #d6cfc2; text-align: center; line-height: 1.4; display: none;
-      max-width: 340px;
     }
     .player-bottom {
       width: 100%; max-width: 420px; margin: 0 auto;
       display: flex; flex-direction: column; align-items: center; gap: 10px;
     }
-      #vk-player-box {
+    .track-caption {
+      width: 100%; text-align: center;
+      background: rgba(18, 15, 12, 0.76); backdrop-filter: blur(8px);
+      padding: 10px 14px; border-radius: 14px;
+      border: 1px solid rgba(223, 163, 56, 0.3);
+    }
+    .modal-title {
+      margin: 0; font-size: 16px; font-weight: 700; color: #fffaf0;
+    }
+    .modal-text {
+      margin: 4px 0 0; font-size: 12.5px; color: #d6cfc2; line-height: 1.35; display: none;
+    }
+    #vk-player-box {
       width: 100%; height: 54px; overflow: hidden;
       border-radius: 0; background: #fff;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); position: relative;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); position: relative;
     }
     #vk-player-crop { margin-top: -96px; width: 100%; }
     .vk-fallback {
-      font-size: 12.5px; color: #e8b86d; text-decoration: none;
-      border-bottom: 1px dashed rgba(232, 184, 109, 0.45); padding-bottom: 1px;
+      font-size: 12.5px; font-weight: 600; color: #fffaf0; text-decoration: none;
+      background: rgba(18, 15, 12, 0.76); backdrop-filter: blur(8px);
+      padding: 6px 14px; border-radius: 16px;
+      border: 1px solid rgba(223, 163, 56, 0.35);
     }
   </style>
 </head>
 <body>
+  <!-- ЭКРАН 1: СТАРТОВЫЙ (ЧИСТОЕ ВИДЕО + КНОПКА С РАСПЛЫВЧАТОЙ ТЕНЬЮ) -->
   <div class="start-screen" id="startScreen">
     <video class="bg-video" id="bgVideo" src="bg-store.mp4" autoplay loop muted playsinline></video>
-    <div class="start-vignette"></div>
     <button type="button" class="gramophone-btn" id="startBtn" aria-label="Перейти к сканеру">
       <img src="btn-gramophone.jpg" alt="Сканировать">
     </button>
   </div>
 
+  <!-- ЭКРАН 2: ПОСТЕР С ПЛАСТИНКАМИ -->
   <div class="scanner-screen" id="scannerScreen">
     <div class="scanner-top-bar">
       <button type="button" class="help-btn" id="helpBtn">Справка</button>
     </div>
 
     <div class="poster-stage">
+      <!-- Окно сканера на месте верхней чёрной пластинки -->
       <div class="circle-scanner" id="cameraWrap">
         <video id="video" playsinline muted></video>
-        <div class="camera-off-stub" id="cameraOffStub">Камера выключена</div>
-        <div class="vinyl-guide">
+        <div class="camera-off-stub" id="cameraOffStub">
+          <svg viewBox="0 0 200 200">
+            <defs>
+              <path id="scanTextCircle" d="M 100, 100 m -68, 0 a 68,68 0 1,1 136,0 a 68,68 0 1,1 -136,0" />
+            </defs>
+            <circle cx="100" cy="100" r="36" fill="none" stroke="rgba(223,163,56,0.35)" stroke-width="1.5" />
+            <text fill="#dfa338" font-size="13.5" font-weight="700" letter-spacing="2.2">
+              <textPath href="#scanTextCircle" startOffset="50%" text-anchor="middle">• ВКЛЮЧИТЕ СКАНЕР! •</textPath>
+            </text>
+          </svg>
+        </div>
+        <div class="vinyl-guide" id="vinylGuide">
           <div class="inner-ring"></div>
         </div>
       </div>
-    </div>
 
-    <div class="scanner-bottom-bar">
-      <button type="button" class="cam-toggle-btn" id="camToggleBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Жёлтая кнопка включения/выключения камеры на яблоке нижней пластинки -->
+      <button type="button" class="cam-apple-btn" id="camToggleBtn" aria-label="Включить или выключить камеру">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
           <circle cx="12" cy="13" r="4"></circle>
         </svg>
-        <span id="camToggleLabel">Выключить камеру</span>
       </button>
+    </div>
 
-      <div class="zoom-bar" id="zoomBar">
+    <!-- Аккуратная полоска зума без лишних надписей -->
+    <div class="scanner-bottom-bar" id="zoomBar">
+      <div class="zoom-bar">
         <span class="zoom-min">0.0-x</span>
         <input type="range" id="zoomRange" min="1" max="4" step="0.1" value="3">
         <span class="zoom-val" id="zoomVal">3.0x</span>
       </div>
-
-      <div class="focus-label" id="statusText">Фокусировка</div>
     </div>
   </div>
 
+  <!-- МОДАЛЬНОЕ ОКНО: ИНФОРМАЦИЯ (СПРАВКА) -->
   <div class="info-backdrop" id="infoModal">
     <div class="info-card">
       <div class="info-header">
@@ -296,40 +293,27 @@
       <div class="info-body">
         <p style="margin-top:0;">Как прослушать бумажную виниловую пластинку:</p>
         <ol>
-          <li>Включите камеру кнопкой над шкалой фокусировки.</li>
-          <li>Наведите круглый прицел на бумажную пластинку так, чтобы её края заполнили всё окно, а центр совпал с внутренним кольцом.</li>
-          <li>При необходимости подстройте приближение ползунком «Фокусировка» (оптимально 3.0x–3.5x для диска 50 мм).</li>
+          <li>Нажмите на жёлтую кнопку с камерой на нижней пластинке, чтобы включить сканер.</li>
+          <li>Наведите верхнее круглое окно на бумажную пластинку так, чтобы её края заполнили весь круг, а центр совпал с внутренним кольцом.</li>
+          <li>При необходимости подстройте приближение ползунком внизу (оптимально 3.0x–3.5x для диска 50 мм).</li>
           <li>После распознавания откроется проигрыватель с треком.</li>
         </ol>
       </div>
     </div>
   </div>
 
+  <!-- ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР С ЧИСТЫМ ФОНОМ player-bg.jpg -->
   <div class="player-fullscreen" id="playerModal">
     <div class="player-top">
       <span class="code-badge" id="modalBadge">ПЛАСТИНКА #001</span>
       <button type="button" class="modal-close" id="closeModalBtn" title="Закрыть">✕</button>
     </div>
 
-    <div class="player-center">
-      <div class="turntable">
-        <div class="vinyl-disc">
-          <div class="vinyl-label">
-            <img class="modal-img" id="modalImg" alt="Обложка">
-            <div class="spindle-hole"></div>
-          </div>
-        </div>
-        <svg class="tonearm" viewBox="0 0 60 100" fill="none">
-          <circle cx="46" cy="14" r="9" fill="#3a332c" stroke="#8c7a65" stroke-width="2"/>
-          <path d="M46 14 L42 62 L26 84" stroke="#e5dccf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <rect x="20" y="80" width="9" height="13" rx="2" transform="rotate(36 24 86)" fill="#d4a359"/>
-        </svg>
-      </div>
-      <h3 class="modal-title" id="modalTitle"></h3>
-      <p class="modal-text" id="modalText"></p>
-    </div>
-
     <div class="player-bottom">
+      <div class="track-caption">
+        <h3 class="modal-title" id="modalTitle"></h3>
+        <p class="modal-text" id="modalText"></p>
+      </div>
       <div id="vk-player-box"></div>
       <a class="vk-fallback" id="vkDirectLink" target="_blank" rel="noopener">Открыть трек во ВКонтакте</a>
     </div>
@@ -344,10 +328,9 @@
     const video = document.getElementById('video');
     const cameraWrap = document.getElementById('cameraWrap');
     const cameraOffStub = document.getElementById('cameraOffStub');
+    const vinylGuide = document.getElementById('vinylGuide');
     const startBtn = document.getElementById('startBtn');
     const camToggleBtn = document.getElementById('camToggleBtn');
-    const camToggleLabel = document.getElementById('camToggleLabel');
-    const statusText = document.getElementById('statusText');
     const canvas = document.getElementById('procCanvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -358,7 +341,6 @@
     const playerModal = document.getElementById('playerModal');
     const closeModalBtn = document.getElementById('closeModalBtn');
     const modalBadge = document.getElementById('modalBadge');
-    const modalImg = document.getElementById('modalImg');
     const modalTitle = document.getElementById('modalTitle');
     const modalText = document.getElementById('modalText');
     const vkPlayerBox = document.getElementById('vk-player-box');
@@ -501,12 +483,11 @@
 
       const baseCx = size / 2;
       const baseCy = size / 2;
-      const offsets = [
+        const offsets = [
         [0 * 1, 0 * 1],
         [-5, 0], [5, 0], [0, -5], [0, 5],
         [-4, -4], [4, -4], [-4, 4], [4, 4]
       ];
-
 
       for (const darkRings of [true, false]) {
         for (const [dx, dy] of offsets) {
@@ -535,7 +516,6 @@
       }
 
       if (!trackData) {
-        statusText.textContent = `Код #${padded} не найден в базе`;
         if (scanning) scanTimer = setTimeout(analyzeFrame, 200);
         return;
       }
@@ -545,13 +525,6 @@
       stopCameraStream();
 
       modalBadge.textContent = `ПЛАСТИНКА #${padded}`;
-      if (trackData.image) {
-        modalImg.src = trackData.image;
-        modalImg.style.display = 'block';
-      } else {
-        modalImg.style.display = 'none';
-      }
-
       const fullTitle = [trackData.artist, trackData.track].filter(Boolean).join(' — ');
       modalTitle.textContent = fullTitle || `Трек #${padded}`;
 
@@ -596,10 +569,10 @@
         stream = null;
       }
       video.srcObject = null;
+      video.style.display = 'none';
+      vinylGuide.style.display = 'none';
       cameraOffStub.style.display = 'flex';
-      camToggleBtn.classList.add('off');
-      camToggleLabel.textContent = 'Включить камеру';
-      statusText.textContent = 'Фокусировка';
+      camToggleBtn.classList.remove('active');
     }
 
     async function startCameraStream() {
@@ -618,13 +591,12 @@
         await video.play();
 
         cameraOffStub.style.display = 'none';
-        camToggleBtn.classList.remove('off');
-        camToggleLabel.textContent = 'Выключить камеру';
-        statusText.textContent = 'Фокусировка';
+        video.style.display = 'block';
+        vinylGuide.style.display = 'flex';
+        camToggleBtn.classList.add('active');
 
         const track = stream.getVideoTracks()[0];
         const caps = track.getCapabilities ? track.getCapabilities() : {};
-        const zoomBar = document.getElementById('zoomBar');
         const zoomRange = document.getElementById('zoomRange');
         const zoomVal = document.getElementById('zoomVal');
 
@@ -634,7 +606,6 @@
           const initZ = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 3.0));
           zoomRange.value = initZ;
           zoomVal.textContent = initZ.toFixed(1) + 'x';
-          zoomBar.style.display = 'flex';
           await track.applyConstraints({ advanced: [{ zoom: initZ }] }).catch(() => {});
 
           zoomRange.oninput = () => {
@@ -642,23 +613,20 @@
             zoomVal.textContent = val.toFixed(1) + 'x';
             track.applyConstraints({ advanced: [{ zoom: val }] }).catch(() => {});
           };
-        } else {
-          zoomBar.style.display = 'none';
         }
 
         scanning = true;
         analyzeFrame();
       } catch {
         stopCameraStream();
-        statusText.textContent = 'Нет доступа к камере';
       }
     }
 
-    startBtn.addEventListener('click', async () => {
+    startBtn.addEventListener('click', () => {
       if (bgVideo) bgVideo.pause();
       startScreen.style.display = 'none';
+      stopCameraStream();
       scannerScreen.style.display = 'flex';
-      await startCameraStream();
     });
 
     camToggleBtn.addEventListener('click', async () => {
