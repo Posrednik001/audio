@@ -115,16 +115,11 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, 900, 900);
 
-    ctx.beginPath(); ctx.arc(cx, cy, 444, 0, Math.PI * 2);
-    ctx.fillStyle = vCol; ctx.fill();
-    ctx.beginPath(); ctx.arc(cx, cy, 434, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff'; ctx.fill();
-
     const levels = build14Levels(meta.codeNum);
-    const rOuter = 415;
-    const rInner = 185;
+    const rOuter = 425;
+    const rInner = 178;
     const step = (rOuter - rInner) / 13;
-    const widths = [3.2, 5.4, 7.6, 9.8];
+    const widths = [4.2, 7.0, 9.8, 12.6];
 
     for (let i = 0; i < 14; i++) {
       const r = rOuter - i * step;

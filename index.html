@@ -447,7 +447,7 @@
           if (lum > maxVal) maxVal = lum;
         }
 
-        if (profile.length < 20 || maxVal - minVal < 35) continue;
+        if (profile.length < 20 || maxVal - minVal < 22) continue;
         const thresh = (minVal + maxVal) / 2;
 
         const segments = [];
@@ -483,7 +483,7 @@
         }
       }
 
-      if (validRaysWidths.length >= 4) {
+      if (validRaysWidths.length >= 2) {
         const medianWidths = [];
         for (let ringIdx = 0; ringIdx < 14; ringIdx++) {
           medianWidths.push(median(validRaysWidths.map(ray => ray[ringIdx])));
@@ -491,7 +491,7 @@
         const wMax = (medianWidths[0] + medianWidths[13]) / 2;
         const wMin = medianWidths[1];
 
-        if (wMax > wMin * 1.55) {
+        if (wMax > wMin * 1.35) {
           const levels = medianWidths.map(w => {
             const norm = (w - wMin) / (wMax - wMin);
             return Math.max(0, Math.min(3, Math.round(norm * 3)));
@@ -556,17 +556,18 @@
       cameraWrap.classList.add('locked');
       if (navigator.vibrate) navigator.vibrate(60);
       stopCameraStream();
-
       modalBadge.textContent = `ПЛАСТИНКА #${padded}`;
       const fullTitle = [trackData.artist, trackData.track].filter(Boolean).join(' — ');
       modalTitle.textContent = fullTitle || `Трек #${padded}`;
 
-      if (trackData.text) {
-        modalText.textContent = trackData.text;
+      const subInfo = [trackData.album ? `Альбом: ${trackData.album}` : '', trackData.text].filter(Boolean).join(' • ');
+      if (subInfo) {
+        modalText.textContent = subInfo;
         modalText.style.display = 'block';
       } else {
         modalText.style.display = 'none';
       }
+
       vkPlayerBox.innerHTML = '';
       vkPlayerBox.style.display = 'none';
       vkDirectLink.style.display = 'none';
@@ -591,18 +592,32 @@
         vkDirectLink.textContent = 'Открыть трек во ВКонтакте';
         vkDirectLink.href = `${vkBase}/${trackData.owner}_${trackData.id}` + (trackData.hash ? `_${trackData.hash}` : '');
         vkDirectLink.style.display = 'inline-block';
+      } else if (srcRaw.startsWith('gd:')) {
+        const rawGd = srcRaw.slice(3).trim();
+        const m = rawGd.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawGd.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        const fileId = m ? m[1] : rawGd;
+
+        if (fileId) {
+          const gdBase = 'https://' + 'drive.' + 'google.' + 'com/file/d/' + encodeURIComponent(fileId);
+          vkPlayerBox.style.height = '66px';
+          vkPlayerBox.style.background = '#181512';
+          vkPlayerBox.style.borderRadius = '12px';
+
+          const iframe = document.createElement('iframe');
+          iframe.src = gdBase + '/preview';
+          iframe.allow = 'autoplay';
+          iframe.style.cssText = 'width:100%;height:66px;border:none;display:block;';
+          vkPlayerBox.appendChild(iframe);
+          vkPlayerBox.style.display = 'block';
+
+          vkDirectLink.textContent = 'Открыть на Google Диске';
+          vkDirectLink.href = gdBase + '/view';
+          vkDirectLink.style.display = 'inline-block';
+        }
       } else if (srcRaw) {
         let audioUrl = srcRaw;
-        if (srcRaw.startsWith('url:')) {
-          audioUrl = srcRaw.slice(4).trim();
-        } else if (srcRaw.startsWith('gd:')) {
-          const rawGd = srcRaw.slice(3).trim();
-          const m = rawGd.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawGd.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-          const fileId = m ? m[1] : rawGd;
-          audioUrl = 'https://' + 'drive.' + 'google.' + 'com/uc?export=download&id=' + encodeURIComponent(fileId);
-        } else if (srcRaw.startsWith('yd:')) {
-          audioUrl = srcRaw.slice(3).trim();
-        }
+        if (srcRaw.startsWith('url:')) audioUrl = srcRaw.slice(4).trim();
+        else if (srcRaw.startsWith('yd:')) audioUrl = srcRaw.slice(3).trim();
 
         if (audioUrl) {
           vkPlayerBox.style.height = 'auto';
