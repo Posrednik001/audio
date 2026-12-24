@@ -122,7 +122,7 @@
     const widths = [4.2, 7.0, 9.8, 12.6];
 
     for (let i = 0; i < 14; i++) {
-      const r = rOuter - i * step;
+      const r = rInner + i * step;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.strokeStyle = vCol;
