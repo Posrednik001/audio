@@ -345,28 +345,56 @@
     const closeModalBtn = document.getElementById('closeModalBtn');
     const modalBadge = document.getElementById('modalBadge');
     const modalTitle = document.getElementById('modalTitle');
+
+
+
     const modalText = document.getElementById('modalText');
     const vkPlayerBox = document.getElementById('vk-player-box');
     const vkDirectLink = document.getElementById('vkDirectLink');
-
     const GAS_ID = 'AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q/exec';
-
-    let tracksDB = {};
+ let tracksDB = {};
     let stream = null;
     let scanning = false;
     let scanTimer = null;
 
+    helpBtn.textContent = 'Справка (груз...)';
+
     async function loadCatalog() {
       try {
-        const res = await fetch(GAS_URL + '?t=' + Date.now());
-        if (res.ok) {
-          const json = await res.json();
-          if (json && json.status === 'ok' && json.tracks) {
-            tracksDB = json.tracks;
-          }
+        const res = await fetch(GAS_URL + '?t=' + Date.now(), {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        const text = await res.text();
+        const json = JSON.parse(text);
+        if (json && json.status === 'ok' && json.tracks) {
+          tracksDB = json.tracks;
+          const keys = Object.keys(tracksDB);
+          helpBtn.textContent = 'Справка (' + keys.length + ' тр.)';
+
+          const body = infoModal.querySelector('.info-body');
+          const testDiv = document.createElement('div');
+          testDiv.style.cssText = 'margin-top:12px;padding-top:10px;border-top:1px solid rgba(223,163,56,0.3);';
+          testDiv.innerHTML = '<b style="color:#dfa338;">Тест треков из таблицы:</b><br>';
+          keys.forEach(k => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = `#${k}: ${tracksDB[k].artist} — ${tracksDB[k].track}`;
+            btn.style.cssText = 'display:block;width:100%;text-align:left;margin-top:6px;padding:8px 10px;border-radius:10px;border:1px solid #dfa338;background:#2d261e;color:#fff;font-size:12px;cursor:pointer;';
+            btn.onclick = () => {
+              infoModal.style.display = 'none';
+              onCodeDetected(parseInt(k, 10));
+            };
+            testDiv.appendChild(btn);
+          });
+          body.appendChild(testDiv);
+        } else {
+          helpBtn.textContent = 'Справка (пусто)';
         }
-      } catch (e) {}
+      } catch (e) {
+        helpBtn.textContent = 'Справка (ошибка)';
+      }
     }
     loadCatalog();
 
@@ -539,9 +567,16 @@
       } else {
         modalText.style.display = 'none';
       }
-
       vkPlayerBox.innerHTML = '';
-      if (trackData.owner && trackData.id && window.VK) {
+      vkPlayerBox.style.display = 'none';
+      vkDirectLink.style.display = 'none';
+
+      const srcRaw = String(trackData.sourceA || '').trim();
+      const isVk = (!srcRaw || srcRaw === 'vk' || srcRaw.startsWith('vk:')) && trackData.owner && trackData.id;
+
+      if (isVk && window.VK) {
+        vkPlayerBox.style.height = '54px';
+        vkPlayerBox.style.background = '#fff';
         const cropWrap = document.createElement('div');
         cropWrap.id = 'vk-player-crop';
         const widgetId = `vk_playlist_${trackData.owner}_${trackData.id}_${Date.now()}`;
@@ -553,11 +588,40 @@
 
         VK.Widgets.Playlist(widgetId, Number(trackData.owner), Number(trackData.id), trackData.hash, { mode: 1 });
         const vkBase = ['https:', '', 'vk.com', 'music', 'playlist'].join('/');
+        vkDirectLink.textContent = 'Открыть трек во ВКонтакте';
         vkDirectLink.href = `${vkBase}/${trackData.owner}_${trackData.id}` + (trackData.hash ? `_${trackData.hash}` : '');
         vkDirectLink.style.display = 'inline-block';
-      } else {
-        vkPlayerBox.style.display = 'none';
-        vkDirectLink.style.display = 'none';
+      } else if (srcRaw) {
+        let audioUrl = srcRaw;
+        if (srcRaw.startsWith('url:')) {
+          audioUrl = srcRaw.slice(4).trim();
+        } else if (srcRaw.startsWith('gd:')) {
+          const rawGd = srcRaw.slice(3).trim();
+          const m = rawGd.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawGd.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+          const fileId = m ? m[1] : rawGd;
+          audioUrl = 'https://' + 'drive.' + 'google.' + 'com/uc?export=download&id=' + encodeURIComponent(fileId);
+        } else if (srcRaw.startsWith('yd:')) {
+          audioUrl = srcRaw.slice(3).trim();
+        }
+
+        if (audioUrl) {
+          vkPlayerBox.style.height = 'auto';
+          vkPlayerBox.style.background = 'transparent';
+          const audio = document.createElement('audio');
+          audio.controls = true;
+          audio.autoplay = true;
+          audio.playsInline = true;
+          audio.src = audioUrl;
+          audio.style.cssText = 'width:100%;height:48px;display:block;border-radius:12px;';
+          vkPlayerBox.appendChild(audio);
+          vkPlayerBox.style.display = 'block';
+
+          if (/^https?:\/\//i.test(audioUrl)) {
+            vkDirectLink.textContent = 'Открыть аудиофайл';
+            vkDirectLink.href = audioUrl;
+            vkDirectLink.style.display = 'inline-block';
+          }
+        }
       }
 
       playerModal.style.display = 'flex';
