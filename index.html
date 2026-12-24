@@ -109,7 +109,7 @@
       border-radius: 50%;
       border: 3px solid #f0dcb7;
       background: #cb3513;
-      color: ##f0dcb7 !important;
+      color: #f0dcb7 !important;
       display: flex; align-items: center; justify-content: center;
       padding: 0; cursor: pointer;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
@@ -346,15 +346,26 @@
     const vkPlayerBox = document.getElementById('vk-player-box');
     const vkDirectLink = document.getElementById('vkDirectLink');
 
+    const GAS_ID = 'AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q';
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q/exec';
+
     let tracksDB = {};
     let stream = null;
     let scanning = false;
     let scanTimer = null;
 
-    fetch('tracks.json?v=' + Date.now())
-      .then(r => r.ok ? r.json() : {})
-      .then(data => { tracksDB = data; })
-      .catch(() => {});
+    async function loadCatalog() {
+      try {
+        const res = await fetch(GAS_URL + '?t=' + Date.now());
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.status === 'ok' && json.tracks) {
+            tracksDB = json.tracks;
+          }
+        }
+      } catch (e) {}
+    }
+    loadCatalog();
 
     function fromGray2(g) { return g ^ (g >> 1); }
 
@@ -505,15 +516,6 @@
     function onCodeDetected(id) {
       const padded = String(id).padStart(3, '0');
       let trackData = tracksDB[padded] || tracksDB[String(id)];
-
-      if (!trackData && Object.keys(tracksDB).length === 0 && id === 1) {
-        trackData = {
-          artist: 'Демо-пластинка #001',
-          track: 'Код успешно распознан!',
-          text: 'Загрузите файл tracks.json, чтобы здесь открывался трек ВКонтакте.',
-          image: '', owner: '', id: '', hash: ''
-        };
-      }
 
       if (!trackData) {
         if (scanning) scanTimer = setTimeout(analyzeFrame, 200);
