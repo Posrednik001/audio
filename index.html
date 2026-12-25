@@ -177,89 +177,57 @@
     .info-body { font-size: 13.5px; line-height: 1.5; color: #d6cfc2; }
     .info-body ol { padding-left: 18px; margin: 8px 0 0; }
     .info-body li { margin-bottom: 8px; }
-
-    /* === ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР (ЧИСТОЕ ФОТО player-bg.jpg БЕЗ ЗАТЕНЕНИЯ) === */
+    /* === ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР === */
     .player-fullscreen {
       display: none; position: fixed; inset: 0; z-index: 100;
       width: 100%; height: 100dvh;
-      background: url('player-bg.jpg') center center / cover no-repeat;
+      background: #ffffff;
       flex-direction: column; justify-content: space-between;
-      padding: 16px;
+      padding: 16px 16px 24px;
     }
     .player-top {
-      width: 100%; display: flex; justify-content: space-between; align-items: center; z-index: 2;
+      width: 100%; display: flex; justify-content: flex-end; align-items: center; z-index: 2;
     }
     .player-stage {
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      position: relative; width: 100%;
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      width: 100%;
     }
-    .turntable-disc {
-      width: 224px; height: 224px; border-radius: 50%;
-      background:
-        radial-gradient(circle, #181614 0 28%, transparent 29%),
-        repeating-radial-gradient(circle, #141210 0px, #141210 3px, #24211e 4px, #141210 5px);
-      border: 3px solid #2b2621;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(223, 163, 56, 0.35);
-      display: flex; align-items: center; justify-content: center;
-      position: relative;
-      animation: spinVinyl 9s linear infinite;
+    .disc-photo-wrap {
+      width: 248px; height: 248px; border-radius: 50%;
+      overflow: hidden;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.85), 0 0 0 2px rgba(223, 163, 56, 0.35);
+      animation: spinVinyl 8s linear infinite;
       animation-play-state: paused;
-      transition: box-shadow 0.08s ease-out, transform 0.08s ease-out;
     }
-    .turntable-disc.spinning {
+    .disc-photo-wrap.spinning {
       animation-play-state: running;
     }
-    .disc-label {
-      width: 92px; height: 92px; border-radius: 50%;
-      background: #dfa338 center center / cover no-repeat;
-      border: 3px solid #141210;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .disc-spindle {
-      width: 14px; height: 14px; border-radius: 50%;
-      background: #0e0c0a; border: 2px solid #dfa338;
+    .disc-photo-wrap img {
+      width: 106%; height: 106%; margin: -3% 0 0 -3%;
+      object-fit: cover; display: block;
     }
     @keyframes spinVinyl {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
-    .mic-btn {
-      margin-top: 14px;
-      background: rgba(18, 15, 12, 0.78); color: #f5f0e6;
-      border: 1px solid rgba(223, 163, 56, 0.45); border-radius: 20px;
-      padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
-      backdrop-filter: blur(8px); transition: 0.15s;
-    }
-    .mic-btn.active {
-      background: #dfa338; color: #141210; border-color: #dfa338;
-      box-shadow: 0 0 16px rgba(223, 163, 56, 0.65);
-    }
-    .code-badge {
-      font-family: monospace; font-size: 12px; font-weight: 700; color: #dfa338;
-      background: rgba(18, 15, 12, 0.78); backdrop-filter: blur(8px);
-      padding: 6px 14px; border-radius: 20px;
-      border: 1px solid rgba(223, 163, 56, 0.4);
-    }
     .modal-close {
-      background: rgba(18, 15, 12, 0.78); color: #f5f0e6;
-      border: 1px solid rgba(255, 255, 255, 0.25); backdrop-filter: blur(8px);
-      width: 34px; height: 34px; border-radius: 50%; font-size: 15px; cursor: pointer;
+      background: #f2f2f2; color: #141210;
+      border: 1px solid #dcdcdc;
+      width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer;
     }
     .player-bottom {
       width: 100%; max-width: 420px; margin: 0 auto;
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
     }
     .track-caption {
       width: 100%; text-align: center;
-      background: rgba(18, 15, 12, 0.76); backdrop-filter: blur(8px);
-      padding: 10px 14px; border-radius: 14px;
-      border: 1px solid rgba(223, 163, 56, 0.3);
+      padding: 4px 10px;
     }
     .modal-title {
-      margin: 0; font-size: 16px; font-weight: 700; color: #fffaf0;
+      margin: 0; font-size: 19px; font-weight: 700; color: #141210; line-height: 1.25;
     }
-    .modal-text {
-      margin: 4px 0 0; font-size: 12.5px; color: #d6cfc2; line-height: 1.35; display: none;
+    .modal-artist {
+      margin: 5px 0 0; font-size: 14px; font-weight: 500; color: #666666; line-height: 1.3;
     }
     #vk-player-box {
       width: 100%; height: 54px; overflow: hidden;
@@ -267,12 +235,7 @@
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); position: relative;
     }
     #vk-player-crop { margin-top: -96px; width: 100%; }
-    .vk-fallback {
-      font-size: 12.5px; font-weight: 600; color: #fffaf0; text-decoration: none;
-      background: rgba(18, 15, 12, 0.76); backdrop-filter: blur(8px);
-      padding: 6px 14px; border-radius: 16px;
-      border: 1px solid rgba(223, 163, 56, 0.35);
-    }
+
   </style>
 </head>
 <body>
@@ -348,29 +311,24 @@
     </div>
   </div>
 
-  <!-- ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР С ЧИСТЫМ ФОНОМ player-bg.jpg -->
+  <!-- ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР -->
   <div class="player-fullscreen" id="playerModal">
     <div class="player-top">
-      <span class="code-badge" id="modalBadge">ПЛАСТИНКА #001</span>
       <button type="button" class="modal-close" id="closeModalBtn" title="Закрыть">✕</button>
     </div>
 
     <div class="player-stage">
-      <div class="turntable-disc" id="turntableDisc">
-        <div class="disc-label" id="discLabel">
-          <div class="disc-spindle"></div>
-        </div>
+      <div class="disc-photo-wrap" id="discPhotoWrap">
+        <img id="discPhotoImg" src="" alt="Пластинка">
       </div>
-      <button type="button" class="mic-btn" id="micVizBtn">Цветомузыка: выкл</button>
     </div>
 
     <div class="player-bottom">
       <div class="track-caption">
         <h3 class="modal-title" id="modalTitle"></h3>
-        <p class="modal-text" id="modalText"></p>
+        <p class="modal-artist" id="modalArtist"></p>
       </div>
       <div id="vk-player-box"></div>
-      <a class="vk-fallback" id="vkDirectLink" target="_blank" rel="noopener">Открыть трек во ВКонтакте</a>
     </div>
   </div>
 
@@ -392,18 +350,14 @@
     const helpBtn = document.getElementById('helpBtn');
     const infoModal = document.getElementById('infoModal');
     const closeInfoBtn = document.getElementById('closeInfoBtn');
-
     const playerModal = document.getElementById('playerModal');
     const closeModalBtn = document.getElementById('closeModalBtn');
-    const modalBadge = document.getElementById('modalBadge');
     const modalTitle = document.getElementById('modalTitle');
-
-    const modalText = document.getElementById('modalText');
+    const modalArtist = document.getElementById('modalArtist');
     const vkPlayerBox = document.getElementById('vk-player-box');
-    const vkDirectLink = document.getElementById('vkDirectLink');
-    const turntableDisc = document.getElementById('turntableDisc');
-    const discLabel = document.getElementById('discLabel');
-    const micVizBtn = document.getElementById('micVizBtn');
+    const discPhotoWrap = document.getElementById('discPhotoWrap');
+    const discPhotoImg = document.getElementById('discPhotoImg');
+
     const GAS_ID = 'AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q/exec';
  let tracksDB = {};
@@ -579,33 +533,18 @@
         if (scanning) scanTimer = setTimeout(analyzeFrame, 200);
         return;
       }
-
       cameraWrap.classList.add('locked');
       if (navigator.vibrate) navigator.vibrate(60);
       stopCameraStream();
-      modalBadge.textContent = `Пластинка #${padded}`;
-      const fullTitle = [trackData.artist, trackData.track].filter(Boolean).join(' — ');
-      modalTitle.textContent = fullTitle || `Трек #${padded}`;
 
-      if (trackData.image) {
-        discLabel.style.backgroundImage = `url('${trackData.image}')`;
-      } else {
-        discLabel.style.backgroundImage = 'none';
-      }
-      turntableDisc.classList.add('spinning');
+      discPhotoWrap.classList.remove('spinning');
+      discPhotoImg.src = `images/demo_${padded}.jpg`;
 
-
-      const subInfo = [trackData.album ? `Альбом: ${trackData.album}` : '', trackData.text].filter(Boolean).join(' • ');
-      if (subInfo) {
-        modalText.textContent = subInfo;
-        modalText.style.display = 'block';
-      } else {
-        modalText.style.display = 'none';
-      }
+      modalTitle.textContent = trackData.track || `Трек #${padded}`;
+      modalArtist.textContent = trackData.artist || '';
 
       vkPlayerBox.innerHTML = '';
       vkPlayerBox.style.display = 'none';
-      vkDirectLink.style.display = 'none';
 
       const srcRaw = String(trackData.sourceA || '').trim();
       const isVk = (!srcRaw || srcRaw === 'vk' || srcRaw.startsWith('vk:')) && trackData.owner && trackData.id;
@@ -623,33 +562,7 @@
         vkPlayerBox.style.display = 'block';
 
         VK.Widgets.Playlist(widgetId, Number(trackData.owner), Number(trackData.id), trackData.hash, { mode: 1 });
-        const vkBase = ['https:', '', 'vk.com', 'music', 'playlist'].join('/');
-        vkDirectLink.textContent = 'Открыть трек во ВКонтакте';
-        vkDirectLink.href = `${vkBase}/${trackData.owner}_${trackData.id}` + (trackData.hash ? `_${trackData.hash}` : '');
-        vkDirectLink.style.display = 'inline-block';
-      } else if (srcRaw.startsWith('gd:')) {
-        const rawGd = srcRaw.slice(3).trim();
-        const m = rawGd.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawGd.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-        const fileId = m ? m[1] : rawGd;
-
-        if (fileId) {
-          const gdBase = 'https://' + 'drive.' + 'google.' + 'com/file/d/' + encodeURIComponent(fileId);
-          vkPlayerBox.style.height = '66px';
-          vkPlayerBox.style.background = '#181512';
-          vkPlayerBox.style.borderRadius = '12px';
-
-          const iframe = document.createElement('iframe');
-          iframe.src = gdBase + '/preview';
-          iframe.allow = 'autoplay';
-          iframe.style.cssText = 'width:100%;height:66px;border:none;display:block;';
-          vkPlayerBox.appendChild(iframe);
-          vkPlayerBox.style.display = 'block';
-
-          vkDirectLink.textContent = 'Открыть на Google Диске';
-          vkDirectLink.href = gdBase + '/view';
-          vkDirectLink.style.display = 'inline-block';
-        }
-      } else if (srcRaw) {
+      } else if (srcRaw && !srcRaw.startsWith('gd:')) {
         let audioUrl = srcRaw;
         if (srcRaw.startsWith('url:')) audioUrl = srcRaw.slice(4).trim();
         else if (srcRaw.startsWith('yd:')) audioUrl = srcRaw.slice(3).trim();
@@ -659,18 +572,17 @@
           vkPlayerBox.style.background = 'transparent';
           const audio = document.createElement('audio');
           audio.controls = true;
-          audio.autoplay = true;
           audio.playsInline = true;
           audio.src = audioUrl;
           audio.style.cssText = 'width:100%;height:48px;display:block;border-radius:12px;';
+
+          audio.addEventListener('play', () => discPhotoWrap.classList.add('spinning'));
+          audio.addEventListener('pause', () => discPhotoWrap.classList.remove('spinning'));
+          audio.addEventListener('ended', () => discPhotoWrap.classList.remove('spinning'));
+
           vkPlayerBox.appendChild(audio);
           vkPlayerBox.style.display = 'block';
-
-          if (/^https?:\/\//i.test(audioUrl)) {
-            vkDirectLink.textContent = 'Открыть аудиофайл';
-            vkDirectLink.href = audioUrl;
-            vkDirectLink.style.display = 'inline-block';
-          }
+          audio.play().catch(() => {});
         }
       }
 
@@ -755,58 +667,20 @@
         await startCameraStream();
       }
     });
-
-    let micStream = null;
-    let micCtx = null;
-    let micRaf = null;
-
-    function stopMicVisualizer() {
-      if (micRaf) { cancelAnimationFrame(micRaf); micRaf = null; }
-      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-      if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
-      micVizBtn.classList.remove('active');
-      micVizBtn.textContent = 'Цветомузыка: выкл';
-      turntableDisc.style.boxShadow = '';
-    }
-
-    async function toggleMicVisualizer() {
-      if (micStream) {
-        stopMicVisualizer();
-        return;
+    window.addEventListener('blur', () => {
+      if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
+        setTimeout(() => {
+          if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+            discPhotoWrap.classList.add('spinning');
+          }
+        }, 50);
       }
-      try {
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        micCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const src = micCtx.createMediaStreamSource(micStream);
-        const analyser = micCtx.createAnalyser();
-        analyser.fftSize = 64;
-        src.connect(analyser);
-        const data = new Uint8Array(analyser.frequencyBinCount);
-
-        micVizBtn.classList.add('active');
-        micVizBtn.textContent = 'Цветомузыка: вкл';
-
-        function tick() {
-          if (!micStream) return;
-          analyser.getByteFrequencyData(data);
-          const bass = (data[1] + data[2] + data[3]) / 3;
-          const mid = (data[6] + data[8] + data[10]) / 3;
-          const glow = Math.round(14 + (bass / 255) * 34);
-          const hue = Math.round((mid / 255) * 320);
-          turntableDisc.style.boxShadow = `0 0 ${glow}px hsla(${hue}, 90%, 58%, 0.85), 0 14px 36px rgba(0,0,0,0.8)`;
-          micRaf = requestAnimationFrame(tick);
-        }
-        tick();
-      } catch {
-        stopMicVisualizer();
-      }
-    }
-
-    micVizBtn.addEventListener('click', toggleMicVisualizer);
+    });
 
     closeModalBtn.addEventListener('click', () => {
-      stopMicVisualizer();
-      turntableDisc.classList.remove('spinning');
+      const audio = vkPlayerBox.querySelector('audio');
+      if (audio) { audio.pause(); audio.removeAttribute('src'); }
+      discPhotoWrap.classList.remove('spinning');
       playerModal.style.display = 'none';
       vkPlayerBox.innerHTML = '';
       cameraWrap.classList.remove('locked');
