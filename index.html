@@ -2,11 +2,9 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Виниловый аудио-сканер</title>
+
+  <title>Сканер бумажных пластинок</title>
   <script>
     const vkApiScript = document.createElement('script');
     vkApiScript.src = ['https:', '', 'vk.com', 'js', 'api', 'openapi.js?169'].join('/');
@@ -189,7 +187,52 @@
       padding: 16px;
     }
     .player-top {
-      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      width: 100%; display: flex; justify-content: space-between; align-items: center; z-index: 2;
+    }
+    .player-stage {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; width: 100%;
+    }
+    .turntable-disc {
+      width: 224px; height: 224px; border-radius: 50%;
+      background:
+        radial-gradient(circle, #181614 0 28%, transparent 29%),
+        repeating-radial-gradient(circle, #141210 0px, #141210 3px, #24211e 4px, #141210 5px);
+      border: 3px solid #2b2621;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(223, 163, 56, 0.35);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      animation: spinVinyl 9s linear infinite;
+      animation-play-state: paused;
+      transition: box-shadow 0.08s ease-out, transform 0.08s ease-out;
+    }
+    .turntable-disc.spinning {
+      animation-play-state: running;
+    }
+    .disc-label {
+      width: 92px; height: 92px; border-radius: 50%;
+      background: #dfa338 center center / cover no-repeat;
+      border: 3px solid #141210;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .disc-spindle {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #0e0c0a; border: 2px solid #dfa338;
+    }
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .mic-btn {
+      margin-top: 14px;
+      background: rgba(18, 15, 12, 0.78); color: #f5f0e6;
+      border: 1px solid rgba(223, 163, 56, 0.45); border-radius: 20px;
+      padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
+      backdrop-filter: blur(8px); transition: 0.15s;
+    }
+    .mic-btn.active {
+      background: #dfa338; color: #141210; border-color: #dfa338;
+      box-shadow: 0 0 16px rgba(223, 163, 56, 0.65);
     }
     .code-badge {
       font-family: monospace; font-size: 12px; font-weight: 700; color: #dfa338;
@@ -244,7 +287,7 @@
   <!-- ЭКРАН 2: ПОСТЕР С ПЛАСТИНКАМИ -->
   <div class="scanner-screen" id="scannerScreen">
     <div class="scanner-top-bar">
-      <button type="button" class="help-btn" id="helpBtn">Версия 2</button>
+      <button type="button" class="help-btn" id="helpBtn">Справка</button>
     </div>
 
     <div class="poster-stage">
@@ -296,9 +339,9 @@
       <div class="info-body">
         <p style="margin-top:0;">Как прослушать бумажную виниловую пластинку:</p>
         <ol>
-          <li>Нажмите на жёлтую кнопку с камерой на нижней пластинке, чтобы включить сканер.</li>
+          <li>Нажмите красную кнопку с камерой на нижней пластинке, чтобы включить сканер.</li>
           <li>Наведите верхнее круглое окно на бумажную пластинку так, чтобы её края заполнили весь круг, а центр совпал с внутренним кольцом.</li>
-          <li>При необходимости подстройте приближение ползунком внизу (оптимально 3.0x–3.5x для диска 50 мм).</li>
+          <li>При необходимости подстройте приближение ползунком внизу (оптимально 3.0x–3.5x для диска 55 мм).</li>
           <li>После распознавания откроется проигрыватель с треком.</li>
         </ol>
       </div>
@@ -310,6 +353,15 @@
     <div class="player-top">
       <span class="code-badge" id="modalBadge">ПЛАСТИНКА #001</span>
       <button type="button" class="modal-close" id="closeModalBtn" title="Закрыть">✕</button>
+    </div>
+
+    <div class="player-stage">
+      <div class="turntable-disc" id="turntableDisc">
+        <div class="disc-label" id="discLabel">
+          <div class="disc-spindle"></div>
+        </div>
+      </div>
+      <button type="button" class="mic-btn" id="micVizBtn">Цветомузыка: выкл</button>
     </div>
 
     <div class="player-bottom">
@@ -346,11 +398,12 @@
     const modalBadge = document.getElementById('modalBadge');
     const modalTitle = document.getElementById('modalTitle');
 
-
-
     const modalText = document.getElementById('modalText');
     const vkPlayerBox = document.getElementById('vk-player-box');
     const vkDirectLink = document.getElementById('vkDirectLink');
+    const turntableDisc = document.getElementById('turntableDisc');
+    const discLabel = document.getElementById('discLabel');
+    const micVizBtn = document.getElementById('micVizBtn');
     const GAS_ID = 'AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q/exec';
  let tracksDB = {};
@@ -358,43 +411,17 @@
     let scanning = false;
     let scanTimer = null;
 
-    helpBtn.textContent = 'Справка (груз...)';
-
     async function loadCatalog() {
       try {
         const res = await fetch(GAS_URL + '?t=' + Date.now(), {
           method: 'GET',
           redirect: 'follow'
         });
-        const text = await res.text();
-        const json = JSON.parse(text);
+        const json = await res.json();
         if (json && json.status === 'ok' && json.tracks) {
           tracksDB = json.tracks;
-          const keys = Object.keys(tracksDB);
-          helpBtn.textContent = 'Справка (' + keys.length + ' тр.)';
-
-          const body = infoModal.querySelector('.info-body');
-          const testDiv = document.createElement('div');
-          testDiv.style.cssText = 'margin-top:12px;padding-top:10px;border-top:1px solid rgba(223,163,56,0.3);';
-          testDiv.innerHTML = '<b style="color:#dfa338;">Тест треков из таблицы:</b><br>';
-          keys.forEach(k => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.textContent = `#${k}: ${tracksDB[k].artist} — ${tracksDB[k].track}`;
-            btn.style.cssText = 'display:block;width:100%;text-align:left;margin-top:6px;padding:8px 10px;border-radius:10px;border:1px solid #dfa338;background:#2d261e;color:#fff;font-size:12px;cursor:pointer;';
-            btn.onclick = () => {
-              infoModal.style.display = 'none';
-              onCodeDetected(parseInt(k, 10));
-            };
-            testDiv.appendChild(btn);
-          });
-          body.appendChild(testDiv);
-        } else {
-          helpBtn.textContent = 'Справка (пусто)';
         }
-      } catch (e) {
-        helpBtn.textContent = 'Справка (ошибка)';
-      }
+      } catch (e) {}
     }
     loadCatalog();
 
@@ -556,9 +583,17 @@
       cameraWrap.classList.add('locked');
       if (navigator.vibrate) navigator.vibrate(60);
       stopCameraStream();
-      modalBadge.textContent = `ПЛАСТИНКА #${padded}`;
+      modalBadge.textContent = `Пластинка #${padded}`;
       const fullTitle = [trackData.artist, trackData.track].filter(Boolean).join(' — ');
       modalTitle.textContent = fullTitle || `Трек #${padded}`;
+
+      if (trackData.image) {
+        discLabel.style.backgroundImage = `url('${trackData.image}')`;
+      } else {
+        discLabel.style.backgroundImage = 'none';
+      }
+      turntableDisc.classList.add('spinning');
+
 
       const subInfo = [trackData.album ? `Альбом: ${trackData.album}` : '', trackData.text].filter(Boolean).join(' • ');
       if (subInfo) {
@@ -721,7 +756,57 @@
       }
     });
 
+    let micStream = null;
+    let micCtx = null;
+    let micRaf = null;
+
+    function stopMicVisualizer() {
+      if (micRaf) { cancelAnimationFrame(micRaf); micRaf = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
+      micVizBtn.classList.remove('active');
+      micVizBtn.textContent = 'Цветомузыка: выкл';
+      turntableDisc.style.boxShadow = '';
+    }
+
+    async function toggleMicVisualizer() {
+      if (micStream) {
+        stopMicVisualizer();
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        micCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = micCtx.createMediaStreamSource(micStream);
+        const analyser = micCtx.createAnalyser();
+        analyser.fftSize = 64;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+
+        micVizBtn.classList.add('active');
+        micVizBtn.textContent = 'Цветомузыка: вкл';
+
+        function tick() {
+          if (!micStream) return;
+          analyser.getByteFrequencyData(data);
+          const bass = (data[1] + data[2] + data[3]) / 3;
+          const mid = (data[6] + data[8] + data[10]) / 3;
+          const glow = Math.round(14 + (bass / 255) * 34);
+          const hue = Math.round((mid / 255) * 320);
+          turntableDisc.style.boxShadow = `0 0 ${glow}px hsla(${hue}, 90%, 58%, 0.85), 0 14px 36px rgba(0,0,0,0.8)`;
+          micRaf = requestAnimationFrame(tick);
+        }
+        tick();
+      } catch {
+        stopMicVisualizer();
+      }
+    }
+
+    micVizBtn.addEventListener('click', toggleMicVisualizer);
+
     closeModalBtn.addEventListener('click', () => {
+      stopMicVisualizer();
+      turntableDisc.classList.remove('spinning');
       playerModal.style.display = 'none';
       vkPlayerBox.innerHTML = '';
       cameraWrap.classList.remove('locked');
