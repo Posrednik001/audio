@@ -218,6 +218,12 @@
     .player-bottom {
       width: 100%; max-width: 420px; margin: 0 auto;
       display: flex; flex-direction: column; align-items: center; gap: 12px;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+    .player-bottom.hidden-bar {
+      transform: translateY(130%);
+      opacity: 0;
+      pointer-events: none;
     }
     .track-caption {
       width: 100%; text-align: center;
@@ -355,8 +361,55 @@
     const modalTitle = document.getElementById('modalTitle');
     const modalArtist = document.getElementById('modalArtist');
     const vkPlayerBox = document.getElementById('vk-player-box');
+    const playerBottom = document.querySelector('.player-bottom');
     const discPhotoWrap = document.getElementById('discPhotoWrap');
     const discPhotoImg = document.getElementById('discPhotoImg');
+
+    let hideBottomTimer = null;
+
+    function startHideTimer() {
+      clearTimeout(hideBottomTimer);
+      hideBottomTimer = setTimeout(() => {
+        if (discPhotoWrap.classList.contains('spinning')) {
+          playerBottom.classList.add('hidden-bar');
+        }
+      }, 15000);
+    }
+
+    function showPlayerBottom() {
+      playerBottom.classList.remove('hidden-bar');
+      if (discPhotoWrap.classList.contains('spinning')) {
+        startHideTimer();
+      }
+    }
+
+    function hidePlayerBottom() {
+      clearTimeout(hideBottomTimer);
+      playerBottom.classList.add('hidden-bar');
+    }
+
+    // Следим за запуском/паузой вращения пластинки, чтобы включать/сбрасывать таймер 15 сек
+    new MutationObserver(() => {
+      if (discPhotoWrap.classList.contains('spinning')) {
+        startHideTimer();
+      } else {
+        clearTimeout(hideBottomTimer);
+      }
+    }).observe(discPhotoWrap, { attributes: true, attributeFilter: ['class'] });
+
+    // Свайп вниз — скрыть нижний блок, свайп вверх — показать
+    let touchStartY = 0;
+    playerModal.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    playerModal.addEventListener('touchend', (e) => {
+      if (!touchStartY || !e.changedTouches.length) return;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartY = 0;
+      if (dy > 45) hidePlayerBottom();
+      else if (dy < -45) showPlayerBottom();
+    }, { passive: true });
 
     const GAS_ID = 'AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q';
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q/exec';
