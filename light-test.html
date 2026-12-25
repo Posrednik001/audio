@@ -127,12 +127,15 @@
       { freq: 5200, q: 1.1, threshold: 0.009, attack: 0.65, release: 0.20 }
     ];
 
-    // 4 гроздья (по 1 на каждый цветовой канал), в каждой грозди — 3 плотные лампы треугольником
-    const CLUSTERS = [
-      { ch: 0, rgb: '255,30,45',  core: '255,220,210', orbit: 0.28, speed: 0.38,  spin: 1.1,  phase: 0.0,  spread: 0.055, lampSize: 0.145 },
-      { ch: 1, rgb: '255,190,10', core: '255,248,200', orbit: 0.29, speed: -0.32, spin: -0.9, phase: 1.57, spread: 0.052, lampSize: 0.135 },
-      { ch: 2, rgb: '15,225,110', core: '210,255,225', orbit: 0.27, speed: 0.35,  spin: 1.0,  phase: 3.14, spread: 0.050, lampSize: 0.130 },
-      { ch: 3, rgb: '35,120,255', core: '210,235,255', orbit: 0.30, speed: -0.36, spin: -1.2, phase: 4.71, spread: 0.052, lampSize: 0.135 }
+    const LAMPS = [
+      { ch: 0, rgb: '255,42,54',  core: '255,195,185', orbit: 0.24, speed: 0.34,  phase: 0.0,  size: 0.46 },
+      { ch: 0, rgb: '255,65,35',  core: '255,205,175', orbit: 0.18, speed: -0.24, phase: 3.1,  size: 0.38 },
+      { ch: 1, rgb: '255,196,15', core: '255,242,185', orbit: 0.25, speed: 0.29,  phase: 1.57, size: 0.44 },
+      { ch: 1, rgb: '255,165,20', core: '255,232,170', orbit: 0.17, speed: -0.31, phase: 4.7,  size: 0.36 },
+      { ch: 2, rgb: '20,225,115', core: '195,255,215', orbit: 0.23, speed: 0.37,  phase: 3.14, size: 0.43 },
+      { ch: 2, rgb: '45,210,145', core: '205,255,225', orbit: 0.19, speed: -0.22, phase: 0.8,  size: 0.35 },
+      { ch: 3, rgb: '45,125,255', core: '195,225,255', orbit: 0.26, speed: 0.32,  phase: 4.71, size: 0.44 },
+      { ch: 3, rgb: '75,95,255',  core: '210,215,255', orbit: 0.16, speed: -0.27, phase: 2.2,  size: 0.36 }
     ];
 
     const channelEnergy = new Float32Array(4);
@@ -249,37 +252,28 @@
 
       ctx.globalCompositeOperation = 'screen';
 
-      for (let i = 0; i < CLUSTERS.length; i++) {
-        const cl = CLUSTERS[i];
-        const energy = channelEnergy[cl.ch];
+      for (let i = 0; i < LAMPS.length; i++) {
+        const lamp = LAMPS[i];
+        const energy = channelEnergy[lamp.ch];
         if (energy <= 0.005) continue;
 
-        // Центр грозди плавно движется по кругу вокруг пластинки
-        const orbitAngle = t * cl.speed + cl.phase;
-        const gx = w * 0.5 + Math.cos(orbitAngle) * (minDim * cl.orbit);
-        const gy = h * 0.42 + Math.sin(orbitAngle) * (minDim * cl.orbit);
+        const angle = t * lamp.speed + lamp.phase;
+        const cx = w * 0.5 + Math.cos(angle) * (minDim * lamp.orbit);
+        const cy = h * 0.42 + Math.sin(angle * 0.92) * (minDim * lamp.orbit * 1.1);
+        const radius = minDim * lamp.size * (0.72 + energy * 0.48);
 
-        const rLamp = minDim * cl.lampSize * (0.78 + energy * 0.42);
-        const dist = minDim * cl.spread;
-        const alpha = Math.min(0.95, energy * 0.95);
+        const alpha = Math.min(0.9, energy * 0.88);
 
-        // Рисуем 3 плотные лампочки в грозди (треугольником с медленным вращением грозди)
-        for (let k = 0; k < 3; k++) {
-          const subAngle = t * cl.spin + (k * Math.PI * 2) / 3;
-          const lx = gx + Math.cos(subAngle) * dist;
-          const ly = gy + Math.sin(subAngle) * dist;
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+        grad.addColorStop(0.0, `rgba(${lamp.core}, ${(alpha * (0.45 + energy * 0.45)).toFixed(3)})`);
+        grad.addColorStop(0.28, `rgba(${lamp.rgb}, ${(alpha * 0.8).toFixed(3)})`);
+        grad.addColorStop(0.65, `rgba(${lamp.rgb}, ${(alpha * 0.28).toFixed(3)})`);
+        grad.addColorStop(1.0, `rgba(${lamp.rgb}, 0)`);
 
-          const grad = ctx.createRadialGradient(lx, ly, 0, lx, ly, rLamp);
-          grad.addColorStop(0.0,  `rgba(${cl.core}, ${alpha.toFixed(3)})`);
-          grad.addColorStop(0.32, `rgba(${cl.rgb}, ${(alpha * 0.92).toFixed(3)})`);
-          grad.addColorStop(0.68, `rgba(${cl.rgb}, ${(alpha * 0.25).toFixed(3)})`);
-          grad.addColorStop(1.0,  `rgba(${cl.rgb}, 0)`);
-
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(lx, ly, rLamp, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
