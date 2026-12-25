@@ -683,11 +683,24 @@
         await startCameraStream();
       }
     });
+    // 1. Слушаем официальные события виджета ВК (если плеер их присылает, включая конец трека)
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'string') return;
+      if (e.data.includes('widgets.player.play')) {
+        discPhotoWrap.classList.add('spinning');
+      } else if (e.data.includes('widgets.player.pause') || e.data.includes('widgets.player.stop')) {
+        discPhotoWrap.classList.remove('spinning');
+      }
+    });
+
+    // 2. Переключаем вращение при каждом нажатии Play / Pause внутри iframe ВК
     window.addEventListener('blur', () => {
       if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
         setTimeout(() => {
           if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
-            discPhotoWrap.classList.add('spinning');
+            discPhotoWrap.classList.toggle('spinning');
+            // Возвращаем фокус окну, чтобы следующее нажатие на паузу снова сработало
+            setTimeout(() => { window.focus(); }, 250);
           }
         }, 50);
       }
