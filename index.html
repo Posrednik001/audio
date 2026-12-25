@@ -538,10 +538,26 @@
       stopCameraStream();
 
       discPhotoWrap.classList.remove('spinning');
+      discPhotoImg.onerror = () => {
+        if (trackData.image && discPhotoImg.src !== trackData.image) {
+          discPhotoImg.src = trackData.image;
+        }
+      };
       discPhotoImg.src = `images/demo_${padded}.jpg`;
 
       modalTitle.textContent = trackData.track || `Трек #${padded}`;
       modalArtist.textContent = trackData.artist || '';
+
+      if ('mediaSession' in navigator && trackData.image) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: trackData.track || `Трек #${padded}`,
+          artist: trackData.artist || '',
+          album: trackData.album || '',
+          artwork: [
+            { src: trackData.image, sizes: '1000x1000', type: 'image/jpeg' }
+          ]
+        });
+      }
 
       vkPlayerBox.innerHTML = '';
       vkPlayerBox.style.display = 'none';
