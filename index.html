@@ -186,6 +186,10 @@
       flex-direction: column; justify-content: space-between;
       padding: 16px 16px 24px;
     }
+    #lightCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 1; pointer-events: none; display: block;
+    }
     .player-top {
       width: 100%; display: flex; justify-content: flex-end; align-items: center; z-index: 4;
     }
@@ -324,6 +328,7 @@
 
   <!-- ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР -->
   <div class="player-fullscreen" id="playerModal">
+    <canvas id="lightCanvas"></canvas>
     <div class="player-top">
       <button type="button" class="modal-close" id="closeModalBtn" title="Закрыть">✕</button>
     </div>
@@ -595,7 +600,7 @@
       if (navigator.vibrate) navigator.vibrate(60);
       stopCameraStream();
 
-      discPhotoWrap.classList.remove('spinning');
+      setDiscSpinning(false);
       discPhotoImg.onerror = () => {
         if (trackData.image && discPhotoImg.src !== trackData.image) {
           discPhotoImg.src = trackData.image;
@@ -650,9 +655,9 @@
           audio.src = audioUrl;
           audio.style.cssText = 'width:100%;height:48px;display:block;border-radius:12px;';
 
-          audio.addEventListener('play', () => discPhotoWrap.classList.add('spinning'));
-          audio.addEventListener('pause', () => discPhotoWrap.classList.remove('spinning'));
-          audio.addEventListener('ended', () => discPhotoWrap.classList.remove('spinning'));
+          audio.addEventListener('play', () => setDiscSpinning(true));
+          audio.addEventListener('pause', () => setDiscSpinning(false));
+          audio.addEventListener('ended', () => setDiscSpinning(false));
 
           vkPlayerBox.appendChild(audio);
           vkPlayerBox.style.display = 'block';
@@ -678,6 +683,149 @@
       vinylGuide.style.display = 'none';
       cameraOffStub.style.display = 'flex';
       camToggleBtn.classList.remove('active');
+    }
+
+    const lightCanvas = document.getElementById('lightCanvas');
+    const lightCtx = lightCanvas.getContext('2d');
+    const LIGHT_SENS = [1.6, 1.4, 1.2, 1.3];
+    const LIGHT_BANDS = [
+      { freq: 85,   q: 1.3, threshold: 0.018, attack: 0.82, release: 0.12 },
+      { freq: 290,  q: 1.4, threshold: 0.016, attack: 0.65, release: 0.15 },
+      { freq: 1400, q: 1.2, threshold: 0.012, attack: 0.58, release: 0.17 },
+      { freq: 5200, q: 1.1, threshold: 0.009, attack: 0.65, release: 0.20 }
+    ];
+    const LIGHT_LAMPS = [
+      { ch: 0, rgb: '255,42,54',  core: '255,160,150', orbit: 0.24, speed: 0.34,  phase: 0.0,  size: 0.46 },
+      { ch: 0, rgb: '255,65,35',  core: '255,175,145', orbit: 0.18, speed: -0.24, phase: 3.1,  size: 0.38 },
+      { ch: 1, rgb: '255,180,0',  core: '255,220,110', orbit: 0.25, speed: 0.29,  phase: 1.57, size: 0.44 },
+      { ch: 1, rgb: '255,150,10', core: '255,205,95',  orbit: 0.17, speed: -0.31, phase: 4.7,  size: 0.36 },
+      { ch: 2, rgb: '0,200,95',   core: '140,245,185', orbit: 0.23, speed: 0.37,  phase: 3.14, size: 0.43 },
+      { ch: 2, rgb: '20,185,125', core: '150,240,200', orbit: 0.19, speed: -0.22, phase: 0.8,  size: 0.35 },
+      { ch: 3, rgb: '35,110,255', core: '145,195,255', orbit: 0.26, speed: 0.32,  phase: 4.71, size: 0.44 },
+      { ch: 3, rgb: '65,85,255',  core: '165,180,255', orbit: 0.16, speed: -0.27, phase: 2.2,  size: 0.36 }
+    ];
+    const lightEnergy = new Float32Array(4);
+    const lightAvg = new Float32Array(4);
+    lightAvg.fill(0.006);
+
+    let micAudioCtx = null;
+    let micStream = null;
+    let lightAnalysers = [];
+    let lightTimeData = [];
+    let lightRaf = null;
+    let silenceFrames = 0;
+
+    function stopLightMic() {
+      if (lightRaf) { cancelAnimationFrame(lightRaf); lightRaf = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (micAudioCtx) { micAudioCtx.close().catch(() => {}); micAudioCtx = null; }
+      lightAnalysers = [];
+      lightTimeData = [];
+      silenceFrames = 0;
+    }
+
+    async function initLightMic() {
+      if (micStream) return;
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: false
+        });
+        micAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (micAudioCtx.state === 'suspended') await micAudioCtx.resume();
+        const src = micAudioCtx.createMediaStreamSource(micStream);
+        const preGain = micAudioCtx.createGain();
+        preGain.gain.value = 3.2;
+        src.connect(preGain);
+
+        lightAnalysers = LIGHT_BANDS.map((b) => {
+          const f = micAudioCtx.createBiquadFilter();
+          f.type = 'bandpass'; f.frequency.value = b.freq; f.Q.value = b.q;
+          const a = micAudioCtx.createAnalyser();
+          a.fftSize = 512; a.smoothingTimeConstant = 0.2;
+          preGain.connect(f); f.connect(a);
+          lightTimeData.push(new Float32Array(a.fftSize));
+          return a;
+        });
+      } catch (e) {}
+    }
+
+    function renderLightLoop(nowMs) {
+      if (playerModal.style.display !== 'flex') {
+        lightRaf = null;
+        return;
+      }
+      lightRaf = requestAnimationFrame(renderLightLoop);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(window.innerWidth * dpr);
+      const h = Math.round(window.innerHeight * dpr);
+      if (lightCanvas.width !== w || lightCanvas.height !== h) {
+        lightCanvas.width = w; lightCanvas.height = h;
+      }
+      const minDim = Math.min(w, h);
+      const t = nowMs * 0.001;
+
+      let totalEnergy = 0;
+      for (let i = 0; i < 4; i++) {
+        let rms = 0;
+        if (lightAnalysers[i]) {
+          lightAnalysers[i].getFloatTimeDomainData(lightTimeData[i]);
+          let sum = 0;
+          const arr = lightTimeData[i];
+          for (let j = 0; j < arr.length; j++) sum += arr[j] * arr[j];
+          rms = Math.sqrt(sum / arr.length);
+        }
+        lightAvg[i] = lightAvg[i] * 0.94 + rms * 0.06;
+        const dynamicBase = Math.max(LIGHT_BANDS[i].threshold, lightAvg[i] * 0.92);
+        const over = Math.max(0, rms - dynamicBase * 0.85);
+        const rawLevel = (over / dynamicBase) * (LIGHT_SENS[i] * 0.75);
+        const target = rawLevel > 0.03 ? Math.min(1.0, Math.pow(rawLevel, 1.55)) : 0;
+        const rate = target > lightEnergy[i] ? LIGHT_BANDS[i].attack : LIGHT_BANDS[i].release;
+        lightEnergy[i] += (target - lightEnergy[i]) * rate;
+        if (lightEnergy[i] < 0.004) lightEnergy[i] = 0;
+        totalEnergy += lightEnergy[i];
+      }
+
+      // Авто-остановка вращения диска, если трек закончился и наступила тишина (> 3 сек)
+      if (isTrackPlaying && lightAnalysers.length) {
+        if (totalEnergy < 0.02) {
+          silenceFrames++;
+          if (silenceFrames > 180) {
+            setDiscSpinning(false);
+            silenceFrames = 0;
+          }
+        } else {
+          silenceFrames = 0;
+        }
+      }
+
+      lightCtx.globalCompositeOperation = 'source-over';
+      lightCtx.fillStyle = '#ffffff';
+      lightCtx.fillRect(0, 0, w, h);
+
+      lightCtx.globalCompositeOperation = 'multiply';
+      for (let i = 0; i < LIGHT_LAMPS.length; i++) {
+        const lamp = LIGHT_LAMPS[i];
+        const energy = lightEnergy[lamp.ch];
+        if (energy <= 0.005) continue;
+
+        const angle = t * lamp.speed + lamp.phase;
+        const cx = w * 0.5 + Math.cos(angle) * (minDim * lamp.orbit);
+        const cy = h * 0.5 + Math.sin(angle * 0.92) * (minDim * lamp.orbit * 1.1);
+        const radius = minDim * lamp.size * (0.72 + energy * 0.48);
+        const alpha = Math.min(0.75, energy * 0.72);
+
+        const grad = lightCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+        grad.addColorStop(0.0,  `rgba(${lamp.rgb}, ${alpha.toFixed(3)})`);
+        grad.addColorStop(0.45, `rgba(${lamp.core}, ${(alpha * 0.55).toFixed(3)})`);
+        grad.addColorStop(1.0,  'rgba(255,255,255,0)');
+
+        lightCtx.fillStyle = grad;
+        lightCtx.beginPath();
+        lightCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+        lightCtx.fill();
+      }
     }
 
     async function startCameraStream() {
@@ -727,37 +875,50 @@
       }
     }
 
-    function enterFullScreen() {
-      const el = document.documentElement;
-      if (!document.fullscreenElement && el.requestFullscreen) {
-        el.requestFullscreen().catch(() => {});
-      }
-    }
-
     startBtn.addEventListener('click', () => {
-      enterFullScreen();
       if (bgVideo) bgVideo.pause();
       startScreen.style.display = 'none';
       stopCameraStream();
       scannerScreen.style.display = 'flex';
     });
 
-    camToggleBtn.addEventListener('click', async () => {
-      if (stream) {
-        stopCameraStream();
-      } else {
-        await startCameraStream();
-      }
-    });
-
     let isTrackPlaying = false;
 
     function setDiscSpinning(active) {
       isTrackPlaying = Boolean(active);
+      silenceFrames = 0;
       discPhotoWrap.classList.toggle('spinning', isTrackPlaying);
+      if (isTrackPlaying && !lightRaf) {
+        renderLightLoop(performance.now());
+      }
     }
 
-    // 1. Слушаем официальные события старта, паузы и окончания трека виджета ВК
+    function enterPlayerFullScreen() {
+      const el = playerModal;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {});
+      }
+    }
+
+    function exitPlayerFullScreen() {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    camToggleBtn.addEventListener('click', async () => {
+      if (stream) {
+        stopCameraStream();
+      } else {
+        await initLightMic();
+        await startCameraStream();
+      }
+    });
+
+    // Включаем полный экран при первом касании внутри плеера (например, при нажатии Play)
+    playerModal.addEventListener('pointerdown', enterPlayerFullScreen);
+
+    // 1. Слушаем официальные события старта, паузы и конца трека виджета ВК
     window.addEventListener('message', (e) => {
       if (!e.data || typeof e.data !== 'string') return;
       if (e.data.includes('widgets.player.play')) {
@@ -770,6 +931,7 @@
     // 2. Переключаем состояние строго по флагу isTrackPlaying при клике в iframe ВК
     window.addEventListener('blur', () => {
       if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
+        enterPlayerFullScreen();
         setTimeout(() => {
           if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
             setDiscSpinning(!isTrackPlaying);
@@ -785,6 +947,8 @@
       clearTimeout(hideBottomTimer);
       playerBottom.classList.remove('hidden-bar');
       setDiscSpinning(false);
+      stopLightMic();
+      exitPlayerFullScreen();
       playerModal.style.display = 'none';
       vkPlayerBox.innerHTML = '';
       cameraWrap.classList.remove('locked');
