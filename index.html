@@ -177,6 +177,7 @@
     .info-body { font-size: 13.5px; line-height: 1.5; color: #d6cfc2; }
     .info-body ol { padding-left: 18px; margin: 8px 0 0; }
     .info-body li { margin-bottom: 8px; }
+
     /* === ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР === */
     .player-fullscreen {
       display: none; position: fixed; inset: 0; z-index: 100;
@@ -186,11 +187,12 @@
       padding: 16px 16px 24px;
     }
     .player-top {
-      width: 100%; display: flex; justify-content: flex-end; align-items: center; z-index: 2;
+      width: 100%; display: flex; justify-content: flex-end; align-items: center; z-index: 4;
     }
     .player-stage {
-      flex: 1; display: flex; align-items: center; justify-content: center;
-      width: 100%;
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 100dvh;
     }
     .disc-photo-wrap {
       width: 248px; height: 248px; border-radius: 50%;
@@ -216,6 +218,7 @@
       width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer;
     }
     .player-bottom {
+      position: relative; z-index: 4;
       width: 100%; max-width: 420px; margin: 0 auto;
       display: flex; flex-direction: column; align-items: center; gap: 12px;
       transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
@@ -227,7 +230,9 @@
     }
     .track-caption {
       width: 100%; text-align: center;
-      padding: 4px 10px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(8px);
+      border-radius: 14px;
     }
     .modal-title {
       margin: 0; font-size: 19px; font-weight: 700; color: #141210; line-height: 1.25;
@@ -722,7 +727,15 @@
       }
     }
 
+    function enterFullScreen() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {});
+      }
+    }
+
     startBtn.addEventListener('click', () => {
+      enterFullScreen();
       if (bgVideo) bgVideo.pause();
       startScreen.style.display = 'none';
       stopCameraStream();
@@ -736,23 +749,30 @@
         await startCameraStream();
       }
     });
-    // 1. Слушаем официальные события старта/паузы виджета ВК
+
+    let isTrackPlaying = false;
+
+    function setDiscSpinning(active) {
+      isTrackPlaying = Boolean(active);
+      discPhotoWrap.classList.toggle('spinning', isTrackPlaying);
+    }
+
+    // 1. Слушаем официальные события старта, паузы и окончания трека виджета ВК
     window.addEventListener('message', (e) => {
       if (!e.data || typeof e.data !== 'string') return;
       if (e.data.includes('widgets.player.play')) {
-        discPhotoWrap.classList.add('spinning');
-      } else if (e.data.includes('widgets.player.pause')) {
-        discPhotoWrap.classList.remove('spinning');
+        setDiscSpinning(true);
+      } else if (e.data.includes('widgets.player.pause') || e.data.includes('widgets.player.stop')) {
+        setDiscSpinning(false);
       }
     });
 
-    // 2. Переключаем вращение при каждом нажатии Play / Pause внутри iframe ВК
+    // 2. Переключаем состояние строго по флагу isTrackPlaying при клике в iframe ВК
     window.addEventListener('blur', () => {
       if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
         setTimeout(() => {
           if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
-            discPhotoWrap.classList.toggle('spinning');
-            // Возвращаем фокус окну, чтобы следующее нажатие на паузу снова сработало
+            setDiscSpinning(!isTrackPlaying);
             setTimeout(() => { window.focus(); }, 250);
           }
         }, 50);
@@ -762,7 +782,9 @@
     closeModalBtn.addEventListener('click', () => {
       const audio = vkPlayerBox.querySelector('audio');
       if (audio) { audio.pause(); audio.removeAttribute('src'); }
-      discPhotoWrap.classList.remove('spinning');
+      clearTimeout(hideBottomTimer);
+      playerBottom.classList.remove('hidden-bar');
+      setDiscSpinning(false);
       playerModal.style.display = 'none';
       vkPlayerBox.innerHTML = '';
       cameraWrap.classList.remove('locked');
