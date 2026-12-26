@@ -190,13 +190,24 @@
       position: fixed; inset: 0; width: 100%; height: 100%;
       z-index: 1; pointer-events: none; display: block;
     }
+    .frosted-glass {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+    }
     .player-top {
       width: 100%; display: flex; justify-content: flex-end; align-items: center; z-index: 4;
     }
     .player-stage {
-      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
       display: flex; align-items: center; justify-content: center;
       width: 100%; height: 100dvh;
+      padding-bottom: 120px;
+      transition: padding-bottom 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .player-stage.centered-full {
+      padding-bottom: 0;
     }
     .disc-photo-wrap {
       width: 248px; height: 248px; border-radius: 50%;
@@ -329,6 +340,7 @@
   <!-- ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР -->
   <div class="player-fullscreen" id="playerModal">
     <canvas id="lightCanvas"></canvas>
+    <div class="frosted-glass"></div>
     <div class="player-top">
       <button type="button" class="modal-close" id="closeModalBtn" title="Закрыть">✕</button>
     </div>
@@ -799,12 +811,11 @@
           silenceFrames = 0;
         }
       }
-
       lightCtx.globalCompositeOperation = 'source-over';
-      lightCtx.fillStyle = '#ffffff';
+      lightCtx.fillStyle = '#f4f2ee';
       lightCtx.fillRect(0, 0, w, h);
 
-      lightCtx.globalCompositeOperation = 'multiply';
+      lightCtx.globalCompositeOperation = 'source-over';
       for (let i = 0; i < LIGHT_LAMPS.length; i++) {
         const lamp = LIGHT_LAMPS[i];
         const energy = lightEnergy[lamp.ch];
@@ -812,14 +823,15 @@
 
         const angle = t * lamp.speed + lamp.phase;
         const cx = w * 0.5 + Math.cos(angle) * (minDim * lamp.orbit);
-        const cy = h * 0.5 + Math.sin(angle * 0.92) * (minDim * lamp.orbit * 1.1);
-        const radius = minDim * lamp.size * (0.72 + energy * 0.48);
-        const alpha = Math.min(0.75, energy * 0.72);
+        const cy = h * 0.46 + Math.sin(angle * 0.92) * (minDim * lamp.orbit * 1.1);
+        const radius = minDim * lamp.size * (0.78 + energy * 0.52);
+        const alpha = Math.min(0.95, energy * 0.95);
 
         const grad = lightCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
         grad.addColorStop(0.0,  `rgba(${lamp.rgb}, ${alpha.toFixed(3)})`);
-        grad.addColorStop(0.45, `rgba(${lamp.core}, ${(alpha * 0.55).toFixed(3)})`);
-        grad.addColorStop(1.0,  'rgba(255,255,255,0)');
+        grad.addColorStop(0.42, `rgba(${lamp.rgb}, ${(alpha * 0.72).toFixed(3)})`);
+        grad.addColorStop(0.75, `rgba(${lamp.core}, ${(alpha * 0.30).toFixed(3)})`);
+        grad.addColorStop(1.0,  `rgba(${lamp.rgb}, 0)`);
 
         lightCtx.fillStyle = grad;
         lightCtx.beginPath();
@@ -881,28 +893,23 @@
       stopCameraStream();
       scannerScreen.style.display = 'flex';
     });
-
+    const playerStage = document.querySelector('.player-stage');
     let isTrackPlaying = false;
+
+    // Синхронизируем сдвиг пластинки строго в центр, когда нижний блок уезжает
+    new MutationObserver(() => {
+      playerStage.classList.toggle('centered-full', playerBottom.classList.contains('hidden-bar'));
+    }).observe(playerBottom, { attributes: true, attributeFilter: ['class'] });
 
     function setDiscSpinning(active) {
       isTrackPlaying = Boolean(active);
       silenceFrames = 0;
       discPhotoWrap.classList.toggle('spinning', isTrackPlaying);
-      if (isTrackPlaying && !lightRaf) {
-        renderLightLoop(performance.now());
-      }
-    }
-
-    function enterPlayerFullScreen() {
-      const el = playerModal;
-      if (!document.fullscreenElement && el.requestFullscreen) {
-        el.requestFullscreen().catch(() => {});
-      }
-    }
-
-    function exitPlayerFullScreen() {
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
+      if (isTrackPlaying) {
+        startHideTimer();
+        if (!lightRaf) renderLightLoop(performance.now());
+      } else {
+        clearTimeout(hideBottomTimer);
       }
     }
 
@@ -914,9 +921,6 @@
         await startCameraStream();
       }
     });
-
-    // Включаем полный экран при первом касании внутри плеера (например, при нажатии Play)
-    playerModal.addEventListener('pointerdown', enterPlayerFullScreen);
 
     // 1. Слушаем официальные события старта, паузы и конца трека виджета ВК
     window.addEventListener('message', (e) => {
@@ -931,7 +935,6 @@
     // 2. Переключаем состояние строго по флагу isTrackPlaying при клике в iframe ВК
     window.addEventListener('blur', () => {
       if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
-        enterPlayerFullScreen();
         setTimeout(() => {
           if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
             setDiscSpinning(!isTrackPlaying);
@@ -946,9 +949,9 @@
       if (audio) { audio.pause(); audio.removeAttribute('src'); }
       clearTimeout(hideBottomTimer);
       playerBottom.classList.remove('hidden-bar');
+      playerStage.classList.remove('centered-full');
       setDiscSpinning(false);
       stopLightMic();
-      exitPlayerFullScreen();
       playerModal.style.display = 'none';
       vkPlayerBox.innerHTML = '';
       cameraWrap.classList.remove('locked');
