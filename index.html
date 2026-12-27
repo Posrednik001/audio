@@ -642,8 +642,9 @@
 
       if (isVk && window.VK) {
         vkPlayerBox.style.height = '54px';
-        vkPlayerBox.style.background = '#fff';
+        vkPlayerBox.style.background = 'rgba(255, 255, 255, 0.78)';
         vkPlayerBox.style.borderRadius = '10px';
+        vkPlayerBox.style.filter = 'brightness(0.95) sepia(0.06)';
         const cropWrap = document.createElement('div');
         cropWrap.id = 'vk-player-crop';
         const widgetId = `vk_playlist_${trackData.owner}_${trackData.id}_${Date.now()}`;
