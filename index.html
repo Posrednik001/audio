@@ -246,7 +246,7 @@
     .track-caption {
       width: 100%; text-align: center;
       padding: 8px 14px;
-      background: #f4f1ea;
+      background: #eef3f8;
       border-radius: 12px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
     }
@@ -643,10 +643,11 @@
 
       if (isVk && window.VK) {
         vkPlayerBox.style.height = '54px';
-        vkPlayerBox.style.background = 'rgba(255, 255, 255, 0.78)';
+        vkPlayerBox.style.background = '#eef3f8';
         vkPlayerBox.style.borderRadius = '12px';
-        vkPlayerBox.style.filter = 'brightness(0.95) sepia(0.06)';
+        vkPlayerBox.style.filter = 'none';
         const cropWrap = document.createElement('div');
+        cropWrap.style.mixBlendMode = 'multiply';
         cropWrap.id = 'vk-player-crop';
         const widgetId = `vk_playlist_${trackData.owner}_${trackData.id}_${Date.now()}`;
         const widgetDiv = document.createElement('div');
