@@ -330,7 +330,7 @@
         <ol>
           <li>Нажмите на красную кнопку со значком камеры в нижней части экрана. Так вы активируете сканер пластинок.</li>
           <li>Наведите окно сканера на бумажную пластинку так, чтобы её края заполнили весь круг, а центр совпал с внутренним кольцом.</li>
-          <li>При необходимости подстройте приближение ползунком внизу (оптимально 3.0x–3.5x для диска 55 мм).</li>
+          <li>При необходимости подстройте приближение ползунком внизу.</li>
           <li>Сразу после распознавания пластинки вас перебросит на страницу проигрывателя.</li>
         </ol>
       </div>
@@ -620,8 +620,8 @@
       };
       discPhotoImg.src = `images/demo_${padded}.jpg`;
 
-      modalTitle.textContent = trackData.track || `Трек #${padded}`;
-      modalArtist.textContent = trackData.artist || '';
+      modalTitle.innerHTML = trackData.track || `Трек #${padded}`;
+      modalArtist.innerHTML = trackData.artist || '';
 
       if ('mediaSession' in navigator && trackData.image) {
         navigator.mediaSession.metadata = new MediaMetadata({

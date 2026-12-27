@@ -17,6 +17,8 @@
         <input type="number" id="vinylId" value="1" min="1" max="262143" style="width:90px;flex:none;" title="ID в таблице">
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;">Винил: <input type="color" id="vinylColor" value="#17171a" style="padding:2px;height:38px;width:48px;"></label>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;">Яблоко: <input type="color" id="labelColor" value="#74a878" style="padding:2px;height:38px;width:48px;"></label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;">Шрифт трека: <input type="number" id="styleTrackSize" value="16" min="10" max="24" style="width:65px;flex:none;"></label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;">Конверт: <select id="styleAlign" style="padding:8px;"><option value="left">Слева</option><option value="center">По центру</option></select></label>
       </div>
       <div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin:14px 0;">
         <canvas id="previewDisc" width="900" height="900" style="width:260px;height:260px;border-radius:10px;border:1px solid #333;"></canvas>
@@ -52,7 +54,12 @@
     return levels;
   }
 
+  function stripTags(str) {
+    return String(str || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  }
+
   function drawArcText(ctx, text, cx, cy, r, fontSize, bottom) {
+    text = stripTags(text);
     if (!text) return;
     ctx.save();
     ctx.font = `bold ${fontSize}px Georgia, "Times New Roman", serif`;
@@ -91,7 +98,13 @@
       sourceA: srcType === 'vk' ? 'vk' : `${srcType}:${srcPath}`,
       image: document.getElementById('p2Cover').src,
       jpgFile: `vinyl_${codeStr}.jpg`,
-      pdfFile: `vinyl_${codeStr}_a4.pdf`
+      pdfFile: `vinyl_${codeStr}_a4.pdf`,
+      style: JSON.stringify({
+        vCol: document.getElementById('vinylColor').value,
+        lCol: document.getElementById('labelColor').value,
+        trackSize: parseInt(document.getElementById('styleTrackSize').value, 10) || 16,
+        align: document.getElementById('styleAlign').value || 'left'
+      })
     };
     if (srcType === 'vk') {
       const m = srcPath.match(/(-?\d+)[_,]\s*(\d+)(?:[_,]\s*['"]?([a-zA-Z0-9]+)['"]?)?/);
@@ -148,11 +161,30 @@
     ctx.lineWidth = 4; ctx.strokeStyle = vCol; ctx.stroke();
   }
 
-  btnDone.onclick = () => {
+  btnDone.onclick = async () => {
     document.getElementById('page2').classList.add('hidden');
     p3.classList.remove('hidden');
     renderPreview();
+
+    const st = document.getElementById('p3Status');
+    st.textContent = 'Подбираем свободный номер в таблице...';
+    try {
+      const res = await fetch(GAS_URL + '?t=' + Date.now(), { method: 'GET', redirect: 'follow' });
+      const json = await res.json();
+      if (json && json.status === 'ok' && json.tracks) {
+        const nums = Object.keys(json.tracks)
+          .map(k => parseInt(k, 10))
+          .filter(n => !isNaN(n) && n > 0);
+        const nextId = nums.length ? Math.max(...nums) + 1 : 1;
+        document.getElementById('vinylId').value = nextId;
+        renderPreview();
+        st.textContent = `Подставлен свободный номер: ${String(nextId).padStart(3, '0')}`;
+        return;
+      }
+    } catch (e) {}
+    st.textContent = '';
   };
+
   document.getElementById('btnBack2').onclick = () => {
     p3.classList.add('hidden');
     document.getElementById('page2').classList.remove('hidden');
@@ -160,13 +192,48 @@
   ['vinylColor', 'labelColor', 'vinylId'].forEach(id => document.getElementById(id).oninput = renderPreview);
 
   document.getElementById('btnSaveJpg').onclick = () => {
-    const meta = getMeta(), a = document.createElement('a');
-    a.href = document.getElementById('previewDisc').toDataURL('image/jpeg', 0.92);
-    a.download = meta.jpgFile; a.click();
+    const meta = getMeta();
+    const mainCanvas = document.getElementById('previewDisc');
+
+    // 1. Скачиваем основной файл 900x900 (vinyl_001.jpg)
+    const a1 = document.createElement('a');
+    a1.href = mainCanvas.toDataURL('image/jpeg', 0.92);
+    a1.download = meta.jpgFile;
+    a1.click();
+
+    // 2. Через паузу скачиваем уменьшенную копию 450x450 (demo_001.jpg)
+    const small = document.createElement('canvas');
+    small.width = 450;
+    small.height = 450;
+    small.getContext('2d').drawImage(mainCanvas, 0, 0, 450, 450);
+
+    setTimeout(() => {
+      const a2 = document.createElement('a');
+      a2.href = small.toDataURL('image/jpeg', 0.88);
+      a2.download = `demo_${meta.code}.jpg`;
+      a2.click();
+    }, 300);
   };
 
   document.getElementById('btnSendSheet').onclick = async () => {
     const meta = getMeta(), st = document.getElementById('p3Status');
+    st.textContent = 'Проверяем номер в таблице...';
+
+    try {
+      const checkRes = await fetch(GAS_URL + '?t=' + Date.now(), { method: 'GET', redirect: 'follow' });
+      const checkJson = await checkRes.json();
+      const existing = checkJson && checkJson.tracks && checkJson.tracks[meta.code];
+
+      if (existing) {
+        const oldName = [existing.artist, existing.track].filter(Boolean).join(' — ') || 'без названия';
+        const ok = confirm(`Номер ${meta.code} уже занят пластинкой:\n«${oldName}».\n\nПерезаписать эту строку?`);
+        if (!ok) {
+          st.textContent = `Отменено: номер ${meta.code} занят. Укажите свободный ID.`;
+          return;
+        }
+      }
+    } catch (e) {}
+
     st.textContent = 'Отправляем в Google Таблицу...';
     await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(meta) });
     st.textContent = `Пластинка №${meta.code} (${meta.artist} — ${meta.track}) сохранена в таблицу!`;
