@@ -100,14 +100,44 @@
       margin-top: 10px; padding-top: 8px; border-top: 1px solid #eee9df;
       font-size: 15px; color: #5e6b5e;
     }
+    .slider-wrap {
+      position: relative;
+      background: #fff; padding: 10px; border-radius: 12px;
+      border: 1px solid #e2ddd2; margin-bottom: 14px;
+    }
+    .inline-nav {
+      position: absolute; top: 50%; transform: translateY(-60%); z-index: 5;
+      background: rgba(20, 18, 16, 0.65); color: #fff; border: none;
+      width: 32px; height: 42px; border-radius: 8px; font-size: 20px; cursor: pointer;
+    }
+    .inline-prev { left: 16px; }
+    .inline-next { right: 16px; }
     .photo-grid {
-      display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px;
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      scroll-behavior: smooth; gap: 10px; border-radius: 8px;
+      scrollbar-width: none;
     }
+    .photo-grid::-webkit-scrollbar { display: none; }
     .photo-item {
-      display: block; background: #fff; padding: 6px; border-radius: 12px;
-      border: 1px solid #e2ddd2; overflow: hidden; cursor: zoom-in;
+      flex: 0 0 100%; scroll-snap-align: center;
+      display: flex; align-items: center; justify-content: center;
+      background: #141210; border-radius: 8px; overflow: hidden;
+      height: 270px; cursor: zoom-in;
     }
-    .photo-item img { width: 100%; height: auto; border-radius: 8px; display: block; }
+    .photo-item img {
+      max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+    }
+    .slider-dots {
+      display: flex; justify-content: center; align-items: center;
+      gap: 6px; margin-top: 9px; flex-wrap: wrap;
+    }
+    .slider-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #d5cfc2; transition: all 0.2s;
+    }
+    .slider-dot.active {
+      background: #dfa338; width: 18px; border-radius: 4px;
+    }
     .doc-links { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .doc-btn {
       display: block; text-align: center; background: #dfa338; color: #141210;
@@ -399,9 +429,25 @@
 
       galleryPhotos = photos;
       if (photos.length) {
-        html += `<div class="photo-grid">` + photos.map((src, idx) => `<div class="photo-item" onclick="openGallery(${idx})"><img src="${src}" loading="lazy" alt=""></div>`).join('') + `</div>`;
+        html += `<div class="slider-wrap">` +
+          (photos.length > 1 ? `<button type="button" class="inline-nav inline-prev" onclick="document.getElementById('inlineSlider').scrollBy({left:-360,behavior:'smooth'})">‹</button>` : '') +
+          `<div class="photo-grid" id="inlineSlider">` +
+          photos.map((src, idx) => `<div class="photo-item" onclick="openGallery(${idx})"><img src="${src}" loading="lazy" alt=""></div>`).join('') +
+          `</div>` +
+          (photos.length > 1 ? `<button type="button" class="inline-nav inline-next" onclick="document.getElementById('inlineSlider').scrollBy({left:360,behavior:'smooth'})">›</button>` : '') +
+          (photos.length > 1 ? `<div class="slider-dots" id="sliderDots">` + photos.map((_, idx) => `<span class="slider-dot${idx === 0 ? ' active' : ''}"></span>`).join('') + `</div>` : '') +
+          `</div>`;
       }
       contentEl.innerHTML = html;
+
+      const slider = document.getElementById('inlineSlider');
+      const dots = document.querySelectorAll('#sliderDots .slider-dot');
+      if (slider && dots.length) {
+        slider.addEventListener('scroll', () => {
+          const idx = Math.round(slider.scrollLeft / slider.clientWidth);
+          dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        }, { passive: true });
+      }
     }
 
     async function loadPage(targetUrl) {
