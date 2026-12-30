@@ -552,42 +552,57 @@
         const rawTitle = cleanText(doc.title).replace(/''/g, '"').replace(/\.$/, '');
         const pageTitle = rawTitle || 'Справочник техники XX века';
 
-        // Специальный рендер для страницы новинок (index0/new.html)
-        if (/\/index0\/new\.html?$/i.test(targetUrl)) {
-          let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
-          doc.querySelectorAll('tr').forEach(tr => {
-            const tds = Array.from(tr.children).filter(el => el.tagName === 'TD');
-            if (tds.length < 2) return;
-            const dateStr = cleanText(tds[0].textContent);
-            const bodyTd = tds[tds.length - 1];
-            if (!/^\d{2}\.\d{2}\.\d{4}/.test(dateStr) || !cleanText(bodyTd.textContent)) return;
-
-            const clone = bodyTd.cloneNode(true);
-            clone.querySelectorAll('font, img, script').forEach(el => {
-              if (el.tagName === 'IMG' || el.tagName === 'SCRIPT') el.remove();
-            });
-            clone.querySelectorAll('a[href]').forEach(a => {
-              const abs = resolveLink(a.getAttribute('href'), targetUrl);
-              if (isInternalHtml(abs)) {
-                a.setAttribute('href', '#u=' + encodeURIComponent(abs));
-              } else {
-                a.setAttribute('href', abs);
-                a.setAttribute('target', '_blank');
-              }
-              a.style.color = '#0b57d0';
-              a.style.fontWeight = '600';
-              a.style.textDecoration = 'none';
-            });
-
-            html += `<div class="detail-card" style="margin-bottom:10px;">` +
-              `<div style="font-size:13px;font-weight:800;color:#dfa338;margin-bottom:6px;">📅 ${dateStr}</div>` +
-              `<div class="detail-desc" style="font-size:14.5px;line-height:1.55;">${clone.innerHTML}</div>` +
-              `</div>`;
-          });
-          contentEl.innerHTML = html;
+        // Специальный рендер для страницы «О сайте и авторе» (index0/wg.html)
+        if (/\/index0\/wg\.html?$/i.test(targetUrl)) {
+          const clone = doc.body.cloneNode(true);
+          clone.querySelectorAll('img, script, style').forEach(el => el.remove());
+          const rawBody = cleanText(clone.textContent).replace(/ВИРТУАЛЬНЫЙ МУЗЕЙ И СПРАВОЧНИК ОТЕЧЕСТВЕННАЯ ТЕХНИКА XX ВЕКА/gi, '').trim();
+          const linkedText = rawBody.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/g, '<a href="mailto:$1" style="color:#0b57d0;font-weight:700;">$1</a>');
+          contentEl.innerHTML = closeBtnHtml +
+            `<div class="page-title">${pageTitle}</div>` +
+            `<div class="detail-card"><div class="detail-desc">${linkedText}</div></div>`;
           return;
         }
 
+        // Специальный рендер для страницы новинок (index0/new.html) — разбиение по датам ДД.ММ.ГГГГ
+        if (/\/index0\/new\.html?$/i.test(targetUrl)) {
+          const clone = doc.body.cloneNode(true);
+          clone.querySelectorAll('img, script, style').forEach(el => el.remove());
+          clone.querySelectorAll('a[href]').forEach(a => {
+            const abs = resolveLink(a.getAttribute('href'), targetUrl);
+            if (isInternalHtml(abs)) {
+              a.setAttribute('href', '#u=' + encodeURIComponent(abs));
+            } else {
+              a.setAttribute('href', abs);
+              a.setAttribute('target', '_blank');
+            }
+            a.style.color = '#0b57d0';
+            a.style.fontWeight = '600';
+            a.style.textDecoration = 'none';
+          });
+
+          // Склеиваем текстовые блоки и разбиваем по датам формата 30.12.2026
+          const rawHtml = clone.innerHTML
+            .replace(/<\/?(table|tbody|tr|td|th|font|center|b|strong|div|p)[^>]*>/gi, ' ')
+            .replace(/&nbsp;/gi, ' ');
+          const parts = rawHtml.split(/(\b\d{2}\.\d{2}\.\d{4}\b)/);
+
+          let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
+          for (let i = 1; i < parts.length; i += 2) {
+            const dateStr = parts[i];
+            const blockBody = (parts[i + 1] || '')
+              .replace(/^(?:<br\s*\/?>|\s)+/i, '')
+              .replace(/(?:<br\s*\/?>|\s)+$/i, '');
+            if (!blockBody.replace(/<[^>]+>/g, '').trim()) continue;
+
+            html += `<div class="detail-card" style="margin-bottom:10px;">` +
+              `<div style="font-size:13px;font-weight:800;color:#dfa338;margin-bottom:6px;">📅 ${dateStr}</div>` +
+              `<div class="detail-desc" style="font-size:14.5px;line-height:1.6;">${blockBody}</div>` +
+              `</div>`;
+          }
+          contentEl.innerHTML = html;
+          return;
+        }
         const catCards = parseCategoryCards(doc, targetUrl);
         const modelCols = parseModelColumns(doc, targetUrl);
 
