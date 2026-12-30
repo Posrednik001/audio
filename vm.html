@@ -487,114 +487,8 @@
           docs.push({ href: abs, label });
         }
       });
-
-      let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
-      html += `<div class="detail-card"><div class="detail-desc">${mainText || 'Описание отсутствует.'}</div>`;
-      if (credits) html += `<div class="detail-credits">${credits}</div>`;
-      if (docs.length) {
-        html += `<div class="doc-links">` + docs.map(d => `<a class="doc-btn" href="${d.href}" target="_blank">📄 ${d.label}</a>`).join('') + `</div>`;
-      }
-      html += `</div>`;
-
-      galleryPhotos = photos;
-      if (photos.length) {
-        html += `<div class="slider-wrap">` +
-          (photos.length > 1 ? `<button type="button" class="inline-nav inline-prev" onclick="document.getElementById('inlineSlider').scrollBy({left:-360,behavior:'smooth'})">‹</button>` : '') +
-          `<div class="photo-grid" id="inlineSlider">` +
-          photos.map((src, idx) => `<div class="photo-item" onclick="openGallery(${idx})"><img src="${src}" loading="lazy" alt=""></div>`).join('') +
-          `</div>` +
-          (photos.length > 1 ? `<button type="button" class="inline-nav inline-next" onclick="document.getElementById('inlineSlider').scrollBy({left:360,behavior:'smooth'})">›</button>` : '') +
-          (photos.length > 1 ? `<div class="slider-dots" id="sliderDots">` + photos.map((_, idx) => `<span class="slider-dot${idx === 0 ? ' active' : ''}"></span>`).join('') + `</div>` : '') +
-          `</div>`;
-      }
-      contentEl.innerHTML = html;
-
-      const slider = document.getElementById('inlineSlider');
-      const dots = document.querySelectorAll('#sliderDots .slider-dot');
-      if (slider && dots.length) {
-        slider.addEventListener('scroll', () => {
-          const idx = Math.round(slider.scrollLeft / slider.clientWidth);
-          dots.forEach((d, i) => d.classList.toggle('active', i === idx));
-        }, { passive: true });
-      }
-    }
-        async function runSiteSearch(query) {
-      const q = String(query || '').trim();
-      if (!q) return;
-      loaderOverlay.classList.add('active');
-      window.scrollTo(0, 0);
-      try {
-        const res = await fetch(GAS_URL + '?q=' + encodeURIComponent(q));
-        const data = await res.json();
-        const items = data.results || [];
-        let html = closeBtnHtml + `<div class="page-title">Поиск: «${q}» (${items.length})</div>`;
-        if (!items.length) {
-          html += `<div class="detail-card"><div class="detail-desc">Ничего не найдено. Попробуйте изменить запрос (например, ввести только модель или марку).</div></div>`;
-        } else {
-          html += `<div class="model-list">` + items.map(m =>
-            `<a class="model-item" href="#u=${encodeURIComponent(m.u)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
-            `<span class="model-name">${m.n}</span>` +
-            (m.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${m.c}</span>` : '') +
-            `</a>`
-          ).join('') + `</div>`;
-        }
-        contentEl.innerHTML = html;
-      } catch (e) {
-        contentEl.innerHTML = closeBtnHtml + '<div class="page-title">Ошибка поиска</div>';
-      } finally {
-        loaderOverlay.classList.remove('active');
-      }
-    }
-
-    async function loadPage(targetUrl) {
-      loaderOverlay.classList.add('active');
-      window.scrollTo(0, 0);
-      try {
-        const res = await fetch(GAS_URL + '?u=' + encodeURIComponent(targetUrl));
-        const data = await res.json();
-        const doc = new DOMParser().parseFromString(data.html, 'text/html');
-        doc.querySelectorAll('script, style, link').forEach(el => el.remove());
-
-        const rawTitle = cleanText(doc.title).replace(/''/g, '"').replace(/\.$/, '');
-        const pageTitle = rawTitle || 'Справочник техники XX века';
-
-        // Специальный рендер для страницы «О сайте и авторе» (index0/wg.html)
-        if (/\/index0\/wg\.html?$/i.test(targetUrl)) {
-          const clone = doc.body.cloneNode(true);
-          clone.querySelectorAll('img, script, style').forEach(el => el.remove());
-          const rawBody = cleanText(clone.textContent).replace(/ВИРТУАЛЬНЫЙ МУЗЕЙ И СПРАВОЧНИК ОТЕЧЕСТВЕННАЯ ТЕХНИКА XX ВЕКА/gi, '').trim();
-          const linkedText = rawBody.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/g, '<a href="mailto:$1" style="color:#0b57d0;font-weight:700;">$1</a>');
-          contentEl.innerHTML = closeBtnHtml +
-            `<div class="page-title">${pageTitle}</div>` +
-            `<div class="detail-card"><div class="detail-desc">${linkedText}</div></div>`;
-          return;
-        }
-
-        // Специальный рендер для страницы новинок (index0/new.html) — разбиение по датам ДД.ММ.ГГГГ
-        if (/\/index0\/new\.html?$/i.test(targetUrl)) {
-          const clone = doc.body.cloneNode(true);
-          clone.querySelectorAll('img, script, style').forEach(el => el.remove());
-          clone.querySelectorAll('a[href]').forEach(a => {
-            const abs = resolveLink(a.getAttribute('href'), targetUrl);
-            if (isInternalHtml(abs)) {
-              a.setAttribute('href', '#u=' + encodeURIComponent(abs));
-            } else {
-              a.setAttribute('href', abs);
-              a.setAttribute('target', '_blank');
-            }
-            a.style.color = '#0b57d0';
-            a.style.fontWeight = '600';
-            a.style.textDecoration = 'none';
-          });
-
-          // Сохраняем переносы строк от тегов p/div/tr/br, чтобы каждая ссылка шла с новой строки
-          const rawHtml = clone.innerHTML
-            .replace(/<\/(p|div|tr|li)>/gi, '<br>')
-            .replace(/<\/?(table|tbody|td|th|font|center|b|strong|p|div|li)[^>]*>/gi, ' ')
-            .replace(/&nbsp;/gi, ' ');
-          const parts = rawHtml.split(/(\b\d{2}\.\d{2}\.\d{4}\b)/);
-
-          let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
+          const cleanNewTitle = pageTitle.replace(/\s*от\.+$/i, '');
+          let html = closeBtnHtml + `<div class="page-title">${cleanNewTitle}</div>`;
           for (let i = 1; i < parts.length; i += 2) {
             const dateStr = parts[i];
             const partDoc = new DOMParser().parseFromString(parts[i + 1] || '', 'text/html');
@@ -611,41 +505,30 @@
               html += `<div class="detail-card" style="margin-bottom:6px;padding:10px 12px;font-size:13.5px;color:#5c564d;">${noteText}</div>`;
             }
             if (links.length) {
-              const folderRules = [
-                [/\/akust_/i, 'Акустические устройства'],
-                [/\/antenn/i, 'Антенны для радио и ТВ'],
-                [/\/bl_pit/i, 'Источники и блоки питания'],
-                [/\/igry|\/konstrukt/i, 'Детские игрушки и конструкторы'],
-                [/\/el_fon/i, 'Электрофоны и проигрыватели'],
-                [/\/kino|\/foto/i, 'Кино и фототехника'],
-                [/\/gram|\/patef/i, 'Граммофоны и патефоны'],
-                [/\/izmer/i, 'Измерительные приборы'],
-                [/\/komb_/i, 'Комбинированная аппаратура'],
-                [/\/magnit/i, 'Магнитофоны и магнитолы'],
-                [/\/mikrof/i, 'Микрофоны и гарнитуры'],
-                [/\/epu|\/proigr/i, 'Проигрыватели и ЭПУ'],
-                [/\/radiopriem|\/radiol/i, 'Радиоприёмники и радиолы'],
-                [/\/swjaz|\/radiost/i, 'Связь и радиостанции'],
-                [/\/tw/i, 'Телевизоры'],
-                [/\/usil|\/tjuner/i, 'Усилители и тюнеры'],
-                [/\/cwetomuz/i, 'Цветомузыкальные установки']
-              ];
               html += `<div class="model-list">` + links.map(a => {
                 const href = a.getAttribute('href') || '';
                 const target = a.getAttribute('target') ? ' target="_blank"' : '';
                 const title = cleanText(a.textContent).replace(/\.$/, '');
-                let rawUrl = href.startsWith('#u=') ? decodeURIComponent(href.slice(3)) : href;
-                const foundRule = folderRules.find(([re]) => re.test(rawUrl));
-                const cat = foundRule ? foundRule[1] : '';
-                return `<a class="model-item" href="${href}"${target} style="flex-direction:column;align-items:flex-start;gap:3px;">` +
+                const rawUrl = href.startsWith('#u=') ? decodeURIComponent(href.slice(3)) : href;
+                return `<a class="model-item new-model-item" data-url="${rawUrl}" href="${href}"${target} style="flex-direction:column;align-items:flex-start;gap:3px;">` +
                   `<span class="model-name">${title}</span>` +
-                  (cat ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${cat}</span>` : '') +
+                  `<span class="model-meta" style="white-space:normal;font-weight:500;"></span>` +
                   `</a>`;
               }).join('') + `</div>`;
             }
             html += `</div>`;
           }
           contentEl.innerHTML = html;
+
+          // Фоново подтягиваем точные названия разделов из кэша каталога без угадывания папок
+          fetch(GAS_URL + '?q=' + encodeURIComponent(' ')).then(r => r.json()).then(idxData => {
+            const catMap = {};
+            (idxData.results || []).forEach(m => { if (m.u && m.c) catMap[m.u] = m.c; });
+            contentEl.querySelectorAll('.new-model-item').forEach(el => {
+              const c = catMap[el.dataset.url];
+              if (c) el.querySelector('.model-meta').textContent = c;
+            });
+          }).catch(() => {});
           return;
         }
         const catCards = parseCategoryCards(doc, targetUrl);
