@@ -354,11 +354,12 @@
       return String(str || '').replace(/[\u00A0\s]+/g, ' ').replace(/^-+|-+$/g, '').trim();
     }
 
-    // Парсер уровней 1 и 2 (карточки разделов с картинками и без)
+    // Парсер уровней 1 и 2 (карточки разделов с учётом пустых ячеек-распорок)
     function parseCategoryCards(doc, targetUrl) {
       const cards = [];
       const seen = new Set();
       const isLevel2 = targetUrl.indexOf('/index0/') !== -1;
+      const pageTitle = cleanText(doc.title).replace(/''/g, '"').replace(/\.$/, '');
 
       doc.querySelectorAll('td').forEach(td => {
         if (td.querySelector('table')) return;
@@ -366,13 +367,18 @@
         const src = img ? (img.getAttribute('src') || '') : '';
         const isDecor = /(lw|pw|ln|pn|ws|ls|rt20)\.gif|yadro|liveinternet|stat|spacer|1x1/i.test(src);
 
-        // На главной берем только ячейки с реальными картинками; на уровне 2 — также текстовые ячейки подразделов
         if ((!img || isDecor) && !isLevel2) return;
 
-        const nextTd = td.nextElementSibling;
-        if (nextTd && nextTd.querySelector('table')) return;
+        // Ищем следующую непустую ячейку в этой же строке (пропуская пустые распорки)
+        let textTd = null;
+        let sib = td.nextElementSibling;
+        while (sib) {
+          if (sib.querySelector('table')) { textTd = null; break; }
+          if (cleanText(sib.textContent) || sib.querySelector('a')) { textTd = sib; break; }
+          sib = sib.nextElementSibling;
+        }
 
-        const link = td.querySelector('a') || (nextTd ? nextTd.querySelector('a') : null);
+        const link = td.querySelector('a') || (textTd ? textTd.querySelector('a') : null);
         const absHref = link ? resolveLink(link.getAttribute('href'), targetUrl) : '';
         if (absHref === BASE_DOMAIN + '/' || absHref === BASE_DOMAIN + '/index.html') return;
 
@@ -382,23 +388,32 @@
         }
 
         let title = '', sub = '';
-        if (imgSrc && nextTd && cleanText(nextTd.textContent)) {
-          const links = Array.from(nextTd.querySelectorAll('a'));
+        if (imgSrc && textTd) {
+          const links = Array.from(textTd.querySelectorAll('a'));
           if (links.length) {
             title = cleanText(links.map(a => a.textContent).join(' '));
-            const clone = nextTd.cloneNode(true);
+            const clone = textTd.cloneNode(true);
             clone.querySelectorAll('a').forEach(a => a.remove());
             sub = cleanText(clone.textContent);
           } else {
-            title = cleanText(nextTd.textContent);
+            title = cleanText(textTd.textContent);
           }
+        } else if (!imgSrc) {
+          // Если это текстовая ячейка без картинки, но слева в строке уже была картинка — пропускаем (она уже учтена)
+          let prev = td.previousElementSibling;
+          while (prev) {
+            const pImg = prev.querySelector('img');
+            if (pImg && !/(lw|pw|ln|pn|ws|ls|rt20)\.gif|yadro|liveinternet|stat/i.test(pImg.src)) return;
+            prev = prev.previousElementSibling;
+          }
+          title = cleanText(td.textContent);
         } else {
           const clone = td.cloneNode(true);
           clone.querySelectorAll('img').forEach(i => i.remove());
           title = cleanText(clone.textContent);
         }
 
-        if (!title || title.length < 3 || /ВИРТУАЛЬНЫЙ МУЗЕЙ|Стартовая|На главную/i.test(title)) return;
+        if (!title || title.length < 3 || title === pageTitle || /ВИРТУАЛЬНЫЙ МУЗЕЙ|Стартовая|На главную/i.test(title)) return;
         const key = absHref || ('text:' + title);
         if (seen.has(key)) return;
         seen.add(key);
