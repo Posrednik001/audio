@@ -493,7 +493,10 @@
           html += `<div class="detail-card"><div class="detail-desc">Ничего не найдено. Попробуйте изменить запрос (например, ввести только модель или марку).</div></div>`;
         } else {
           html += `<div class="model-list">` + items.map(m =>
-            `<a class="model-item" href="#u=${encodeURIComponent(m.u)}"><span class="model-name">${m.n}</span></a>`
+            `<a class="model-item" href="#u=${encodeURIComponent(m.u)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
+            `<span class="model-name">${m.n}</span>` +
+            (m.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${m.c}</span>` : '') +
+            `</a>`
           ).join('') + `</div>`;
         }
         contentEl.innerHTML = html;
