@@ -27,19 +27,37 @@
       background: #181614; color: #fff; padding: 11px 14px;
       border-bottom: 1px solid #2e2924;
     }
-    .nav-btns { display: flex; align-items: center; gap: 10px; }
-    .back-btn {
-      background: #2b2723; color: #f5f0e6; border: 1px solid #443e37;
-      border-radius: 7px; padding: 5px 10px; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .home-link { color: #dfa338; font-weight: 700; text-decoration: none; font-size: 14px; }
-    .status-badge { font-size: 12px; color: #b8b0a2; }
 
-    #content { padding: 14px 12px 0; }
+    .home-link { color: #dfa338; font-weight: 700; text-decoration: none; font-size: 15px; }
+
+    #content { position: relative; padding: 14px 12px 0; }
+    .content-close {
+      position: absolute; top: 10px; right: 12px; z-index: 10;
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #e6e1d6; color: #141210; border: 1px solid #d5cfc2;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .content-close:hover { background: #d5cfc2; }
     .page-title {
       font-size: 19px; font-weight: 800; color: #141210;
-      margin-bottom: 12px; line-height: 1.25;
+      margin: 28px 0 12px; line-height: 1.25;
     }
+
+    /* Оверлей загрузки на весь экран */
+    .loader-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(20, 18, 16, 0.72); backdrop-filter: blur(2px);
+      align-items: center; justify-content: center;
+    }
+    .loader-overlay.active { display: flex; }
+    .spinner {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 4px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #dfa338;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* Поиск на главной */
     .search-form { display: flex; gap: 8px; margin-bottom: 14px; }
@@ -184,22 +202,18 @@
     }
     .lb-prev { left: 8px; }
     .lb-next { right: 8px; }
-    .lb-hint {
-      position: absolute; bottom: 14px; left: 0; right: 0;
-      text-align: center; color: #aaa; font-size: 12px; pointer-events: none;
-    }
   </style>
 </head>
 <body>
   <div class="phone-frame">
     <div class="top-bar">
-      <div class="nav-btns">
-        <button type="button" class="back-btn" onclick="history.back()">← Назад</button>
-        <a href="#u=" class="home-link">☰ Каталог</a>
-      </div>
-      <span class="status-badge" id="status">Загрузка...</span>
+      <a href="#u=" class="home-link">☰ На главную</a>
     </div>
     <div id="content"></div>
+  </div>
+
+  <div class="loader-overlay" id="loaderOverlay">
+    <div class="spinner"></div>
   </div>
 
   <div class="lightbox" id="lightbox">
@@ -212,7 +226,6 @@
       <img id="lightboxImg" src="" alt="">
     </div>
     <button type="button" class="lb-nav lb-next" id="lbNext">›</button>
-    <div class="lb-hint">Свайп — листать • Тап — увеличить • Потянуть — двигать</div>
   </div>
 
   <script>
@@ -220,7 +233,8 @@
     const BASE_DOMAIN = 'https://rw6ase.narod.ru';
 
     const contentEl = document.getElementById('content');
-    const statusEl = document.getElementById('status');
+    const loaderOverlay = document.getElementById('loaderOverlay');
+    const closeBtnHtml = '<button type="button" class="content-close" onclick="history.back()" title="Закрыть">✕</button>';
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightboxImg');
 
@@ -435,7 +449,7 @@
         }
       });
 
-      let html = `<div class="page-title">${pageTitle}</div>`;
+      let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
       html += `<div class="detail-card"><div class="detail-desc">${mainText || 'Описание отсутствует.'}</div>`;
       if (credits) html += `<div class="detail-credits">${credits}</div>`;
       if (docs.length) {
@@ -465,9 +479,8 @@
         }, { passive: true });
       }
     }
-
     async function loadPage(targetUrl) {
-      statusEl.textContent = 'Загрузка...';
+      loaderOverlay.classList.add('active');
       window.scrollTo(0, 0);
       try {
         const res = await fetch(GAS_URL + '?u=' + encodeURIComponent(targetUrl));
@@ -488,7 +501,7 @@
             html += `<form class="search-form" onsubmit="event.preventDefault();window.open('https://' + 'yandex.' + 'ru/sitesearch?searchid=206265&text=' + encodeURIComponent(this.q.value))">` +
               `<input type="text" name="q" placeholder="Поиск по всему музею..."><button type="submit">Найти</button></form>`;
           } else {
-            html += `<div class="page-title">${pageTitle}</div>`;
+            html += closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
           }
           html += `<div class="cat-list">` + catCards.map(c => {
             const href = isInternalHtml(c.absHref) ? ('#u=' + encodeURIComponent(c.absHref)) : c.absHref;
@@ -500,13 +513,12 @@
               `</div></a>`;
           }).join('') + `</div>`;
           contentEl.innerHTML = html;
-          statusEl.textContent = `Разделов: ${catCards.length}`;
           return;
         }
 
         // Уровень 3: списки моделей
         if (modelCols.length >= 1) {
-          let html = `<div class="page-title">${pageTitle}</div>`;
+          let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
           if (modelCols.length >= 2) {
             html += `<div class="tabs-bar">` +
               `<button type="button" class="tab-btn active" id="tabAlpha">По алфавиту (${modelCols[0].length})</button>` +
@@ -540,15 +552,15 @@
             tabYear.onclick = () => { activeCol = 1; tabYear.classList.add('active'); tabAlpha.classList.remove('active'); renderModels(); };
           }
           renderModels();
-          statusEl.textContent = `Моделей: ${modelCols[0].length}`;
           return;
         }
 
         // Уровень 4: страница модели
         renderDetailPage(doc, targetUrl, pageTitle);
-        statusEl.textContent = 'Карточка модели';
       } catch (e) {
-        statusEl.textContent = 'Ошибка загрузки';
+        contentEl.innerHTML = closeBtnHtml + '<div class="page-title">Ошибка загрузки страницы</div>';
+      } finally {
+        loaderOverlay.classList.remove('active');
       }
     }
 
