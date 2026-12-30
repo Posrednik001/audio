@@ -354,38 +354,49 @@
       return String(str || '').replace(/[\u00A0\s]+/g, ' ').replace(/^-+|-+$/g, '').trim();
     }
 
-    // Парсер уровней 1 и 2 (карточки с иконками)
+    // Парсер уровней 1 и 2 (карточки с иконками, без склейки вложенных таблиц)
     function parseCategoryCards(doc, targetUrl) {
       const cards = [];
       const seen = new Set();
       doc.querySelectorAll('td').forEach(td => {
+        if (td.querySelector('table')) return;
         const img = td.querySelector('img');
         if (!img) return;
         const src = img.getAttribute('src') || '';
         if (/(lw|pw|ln|pn|ws|ls|rt20)\.gif|yadro|liveinternet|stat/i.test(src)) return;
 
         const nextTd = td.nextElementSibling;
-        const link = td.querySelector('a') || (nextTd ? nextTd.querySelector('a') : null);
-        if (!link) return;
+        if (nextTd && nextTd.querySelector('table')) return;
 
-        const absHref = resolveLink(link.getAttribute('href'), targetUrl);
-        if (!absHref || seen.has(absHref)) return;
-        seen.add(absHref);
+        const link = td.querySelector('a') || (nextTd ? nextTd.querySelector('a') : null);
+        const absHref = link ? resolveLink(link.getAttribute('href'), targetUrl) : '';
 
         let imgSrc = '';
         try { imgSrc = new URL(src, targetUrl).href; } catch (e) {}
 
         let title = '', sub = '';
-        if (nextTd) {
+        if (nextTd && cleanText(nextTd.textContent)) {
           const links = Array.from(nextTd.querySelectorAll('a'));
-          title = cleanText(links.map(a => a.textContent).join(' '));
-          const clone = nextTd.cloneNode(true);
-          clone.querySelectorAll('a').forEach(a => a.remove());
-          sub = cleanText(clone.textContent);
+          if (links.length) {
+            title = cleanText(links.map(a => a.textContent).join(' '));
+            const clone = nextTd.cloneNode(true);
+            clone.querySelectorAll('a').forEach(a => a.remove());
+            sub = cleanText(clone.textContent);
+          } else {
+            title = cleanText(nextTd.textContent);
+          }
         } else {
-          title = cleanText(link.textContent);
+          const clone = td.cloneNode(true);
+          clone.querySelectorAll('img').forEach(i => i.remove());
+          title = cleanText(clone.textContent);
         }
-        if (title) cards.push({ imgSrc, title, sub, absHref });
+
+        if (!title) return;
+        const key = absHref || ('text:' + title);
+        if (seen.has(key)) return;
+        seen.add(key);
+
+        cards.push({ imgSrc, title, sub, absHref });
       });
       return cards;
     }
@@ -523,7 +534,7 @@
         const modelCols = parseModelColumns(doc, targetUrl);
 
         // Уровень 1 и 2: карточки категорий
-        if (catCards.length >= 2) {
+        if (catCards.length >= 2 || (catCards.length === 1 && targetUrl.indexOf('/index0/') !== -1)) {
           let html = '';
           if (targetUrl === BASE_DOMAIN + '/' || targetUrl === BASE_DOMAIN) {
             html += `<form class="search-form" onsubmit="event.preventDefault();if(this.q.value.trim())location.hash='q='+encodeURIComponent(this.q.value.trim())">` +
@@ -532,6 +543,13 @@
             html += closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
           }
           html += `<div class="cat-list">` + catCards.map(c => {
+            if (!c.absHref) {
+              return `<div class="cat-card" style="opacity:0.55;cursor:default;">` +
+                `<img src="${c.imgSrc}" alt=""><div class="cat-card-text">` +
+                `<div class="cat-card-title">${c.title}</div>` +
+                `<div class="cat-card-sub">Раздел пока не заполнен</div>` +
+                `</div></div>`;
+            }
             const href = isInternalHtml(c.absHref) ? ('#u=' + encodeURIComponent(c.absHref)) : c.absHref;
             const target = isInternalHtml(c.absHref) ? '' : ' target="_blank"';
             return `<a class="cat-card" href="${href}"${target}>` +
