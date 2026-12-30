@@ -610,14 +610,35 @@
               html += `<div class="detail-card" style="margin-bottom:6px;padding:10px 12px;font-size:13.5px;color:#5c564d;">${noteText}</div>`;
             }
             if (links.length) {
+              const guessCategory = (title, url) => {
+                const s = (title + ' ' + url).toLowerCase().replace(/ё/g, 'е');
+                if (/телерадиол|комбинирован|\/komb/i.test(s)) return 'Комбинированная аппаратура';
+                if (/магнитофон|магнитол|диктофон|\/magnit/i.test(s)) return 'Магнитофоны и магнитолы';
+                if (/радиоприемник|радиол|тюнер|\/radiopr|\/radiol/i.test(s)) return 'Радиоприёмники и радиолы';
+                if (/телевизор|\/tw/i.test(s)) return 'Телевизоры';
+                if (/громкоговорител|акустич|колонк|\/akust/i.test(s)) return 'Акустические устройства';
+                if (/электрофон|проигрывател|эпу|\/el_fon|\/proigr/i.test(s)) return 'Электрофоны и проигрыватели';
+                if (/усилител|\/usil/i.test(s)) return 'Усилители и тюнеры';
+                if (/граммофон|патефон|грампластин|\/gram/i.test(s)) return 'Граммофоны и патефоны';
+                if (/антенн|\/antenn/i.test(s)) return 'Антенны для радио и ТВ';
+                if (/блок.*питан|источник.*питан|выпрямител|\/bl_pit/i.test(s)) return 'Источники и блоки питания';
+                if (/микрофон|гарнитур|наушник|\/mikrof/i.test(s)) return 'Микрофоны и гарнитуры';
+                if (/фотоаппарат|кинокамер|проектор|\/kino|\/foto/i.test(s)) return 'Кино и фототехника';
+                if (/радиостанц|трансивер|передатчик|\/swjaz/i.test(s)) return 'Связь и радиостанции';
+                if (/измерител|осциллограф|генератор|тестер|\/izmer/i.test(s)) return 'Измерительные приборы';
+                if (/цветомузык|\/cwetomuz/i.test(s)) return 'Цветомузыкальные установки';
+                if (/игр|конструктор|\/igry/i.test(s)) return 'Детские игрушки и конструкторы';
+                return '';
+              };
               html += `<div class="model-list">` + links.map(a => {
                 const href = a.getAttribute('href') || '';
                 const target = a.getAttribute('target') ? ' target="_blank"' : '';
                 const title = cleanText(a.textContent).replace(/\.$/, '');
                 const rawUrl = href.startsWith('#u=') ? decodeURIComponent(href.slice(3)) : href;
+                const fallbackCat = guessCategory(title, rawUrl);
                 return `<a class="model-item new-model-item" data-url="${rawUrl}" href="${href}"${target} style="flex-direction:column;align-items:flex-start;gap:3px;">` +
                   `<span class="model-name">${title}</span>` +
-                  `<span class="model-meta" style="white-space:normal;font-weight:500;"></span>` +
+                  `<span class="model-meta" style="white-space:normal;font-weight:500;">${fallbackCat}</span>` +
                   `</a>`;
               }).join('') + `</div>`;
             }
@@ -625,13 +646,14 @@
           }
           contentEl.innerHTML = html;
 
-          // Фоново подтягиваем точные названия разделов из кэша каталога без угадывания папок
+          // Фоново уточняем точный подраздел из кэша таблицы с нормализацией URL
+          const normUrl = u => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').toLowerCase().trim();
           fetch(GAS_URL + '?q=' + encodeURIComponent(' ')).then(r => r.json()).then(idxData => {
             const catMap = {};
-            (idxData.results || []).forEach(m => { if (m.u && m.c) catMap[m.u] = m.c; });
+            (idxData.results || []).forEach(m => { if (m.u && m.c) catMap[normUrl(m.u)] = m.c; });
             contentEl.querySelectorAll('.new-model-item').forEach(el => {
-              const c = catMap[el.dataset.url];
-              if (c) el.querySelector('.model-meta').textContent = c;
+              const exactCat = catMap[normUrl(el.dataset.url)];
+              if (exactCat) el.querySelector('.model-meta').textContent = exactCat;
             });
           }).catch(() => {});
           return;
