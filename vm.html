@@ -413,6 +413,12 @@
           title = cleanText(clone.textContent);
         }
 
+        if (/\/index0\/new\.html?$/i.test(absHref)) {
+          const dm = title.match(/(\d{2})[\s.\-]+(\d{2})[\s.\-]+(\d{4})/);
+          title = dm ? `Новое на сайте от ${dm[1]}.${dm[2]}.${dm[3]}` : 'Новое на сайте';
+          sub = '';
+        }
+
         if (!title || title.length < 3 || title === pageTitle || /ВИРТУАЛЬНЫЙ МУЗЕЙ|Стартовая|На главную/i.test(title)) return;
         const key = absHref || ('text:' + title);
         if (seen.has(key)) return;
@@ -581,23 +587,27 @@
             a.style.textDecoration = 'none';
           });
 
-          // Склеиваем текстовые блоки и разбиваем по датам формата 30.12.2026
+          // Сохраняем переносы строк от тегов p/div/tr/br, чтобы каждая ссылка шла с новой строки
           const rawHtml = clone.innerHTML
-            .replace(/<\/?(table|tbody|tr|td|th|font|center|b|strong|div|p)[^>]*>/gi, ' ')
+            .replace(/<\/(p|div|tr|li)>/gi, '<br>')
+            .replace(/<\/?(table|tbody|td|th|font|center|b|strong|p|div|li)[^>]*>/gi, ' ')
             .replace(/&nbsp;/gi, ' ');
           const parts = rawHtml.split(/(\b\d{2}\.\d{2}\.\d{4}\b)/);
 
           let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
           for (let i = 1; i < parts.length; i += 2) {
             const dateStr = parts[i];
-            const blockBody = (parts[i + 1] || '')
-              .replace(/^(?:<br\s*\/?>|\s)+/i, '')
-              .replace(/(?:<br\s*\/?>|\s)+$/i, '');
+            let blockBody = (parts[i + 1] || '')
+              .replace(/^(?:<br\s*\/?>|\s|-)+/i, '')
+              .replace(/(?:<br\s*\/?>|\s|-)+$/i, '')
+              .replace(/(?:<br\s*\/?>\s*){2,}/gi, '<br>')
+              .replace(/<\/a>([^<\n]*?)(<a\b)/gi, '</a>$1<br>$2');
+
             if (!blockBody.replace(/<[^>]+>/g, '').trim()) continue;
 
             html += `<div class="detail-card" style="margin-bottom:10px;">` +
-              `<div style="font-size:13px;font-weight:800;color:#dfa338;margin-bottom:6px;">📅 ${dateStr}</div>` +
-              `<div class="detail-desc" style="font-size:14.5px;line-height:1.6;">${blockBody}</div>` +
+              `<div style="font-size:13px;font-weight:800;color:#dfa338;margin-bottom:8px;">📅 ${dateStr}</div>` +
+              `<div class="detail-desc" style="font-size:14.5px;line-height:1.75;">${blockBody}</div>` +
               `</div>`;
           }
           contentEl.innerHTML = html;
