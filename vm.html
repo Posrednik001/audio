@@ -717,17 +717,40 @@
         loaderOverlay.classList.remove('active');
       }
     }
+    function logUniqueVisit() {
+      try {
+        if (localStorage.getItem('vm_visited_v1')) return;
+        localStorage.setItem('vm_visited_v1', '1');
+
+        const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+        const lang = navigator.language || '';
+        const reg = [tz, lang].filter(Boolean).join(' / ') || 'Неизвестно';
+
+        const ua = navigator.userAgent || '';
+        let dev = 'ПК / Десктоп';
+        if (/iPad|Tablet/i.test(ua)) dev = 'Планшет';
+        else if (/Android/i.test(ua)) dev = 'Смартфон (Android)';
+        else if (/iPhone|iPod/i.test(ua)) dev = 'Смартфон (iPhone)';
+        else if (/Mobile/i.test(ua)) dev = 'Смартфон';
+
+        const scr = window.screen ? `${window.screen.width}x${window.screen.height}` : '';
+        const params = `?visit=1&reg=${encodeURIComponent(reg)}&dev=${encodeURIComponent(dev)}&scr=${encodeURIComponent(scr)}`;
+        fetch(GAS_URL + params).catch(() => {});
+      } catch (e) {}
+    }
+
     function handleRoute() {
       const h = location.hash;
       if (h.startsWith('#q=')) {
         runSiteSearch(decodeURIComponent(h.slice(3)));
       } else {
-        loadPage(getTargetUrl());
+        const target = getTargetUrl();
+        if (target === BASE_DOMAIN + '/' || target === BASE_DOMAIN) logUniqueVisit();
+        loadPage(target);
       }
     }
     window.addEventListener('hashchange', handleRoute);
     handleRoute();
-
   </script>
 </body>
 </html>
