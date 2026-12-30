@@ -567,15 +567,6 @@
               (c.sub ? `<div class="cat-card-sub">${c.sub}</div>` : '') +
               `</div></a>`;
           }).join('') + `</div>`;
-            }
-            const href = isInternalHtml(c.absHref) ? ('#u=' + encodeURIComponent(c.absHref)) : c.absHref;
-            const target = isInternalHtml(c.absHref) ? '' : ' target="_blank"';
-            return `<a class="cat-card" href="${href}"${target}>` +
-              `<img src="${c.imgSrc}" alt=""><div class="cat-card-text">` +
-              `<div class="cat-card-title">${c.title}</div>` +
-              (c.sub ? `<div class="cat-card-sub">${c.sub}</div>` : '') +
-              `</div></a>`;
-          }).join('') + `</div>`;
           contentEl.innerHTML = html;
           return;
         }
