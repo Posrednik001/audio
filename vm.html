@@ -597,18 +597,27 @@
           let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
           for (let i = 1; i < parts.length; i += 2) {
             const dateStr = parts[i];
-            let blockBody = (parts[i + 1] || '')
-              .replace(/^(?:<br\s*\/?>|\s|-)+/i, '')
-              .replace(/(?:<br\s*\/?>|\s|-)+$/i, '')
-              .replace(/(?:<br\s*\/?>\s*){2,}/gi, '<br>')
-              .replace(/<\/a>([^<\n]*?)(<a\b)/gi, '</a>$1<br>$2');
+            const partDoc = new DOMParser().parseFromString(parts[i + 1] || '', 'text/html');
+            const links = Array.from(partDoc.querySelectorAll('a[href]')).filter(a => cleanText(a.textContent).length > 1);
+            const noteClone = partDoc.body.cloneNode(true);
+            noteClone.querySelectorAll('a').forEach(a => a.remove());
+            const noteText = cleanText(noteClone.textContent).replace(/^[.\-\s]+|[.\-\s]+$/g, '');
 
-            if (!blockBody.replace(/<[^>]+>/g, '').trim()) continue;
+            if (!links.length && !noteText) continue;
 
-            html += `<div class="detail-card" style="margin-bottom:10px;">` +
-              `<div style="font-size:13px;font-weight:800;color:#dfa338;margin-bottom:8px;">📅 ${dateStr}</div>` +
-              `<div class="detail-desc" style="font-size:14.5px;line-height:1.75;">${blockBody}</div>` +
-              `</div>`;
+            html += `<div style="margin-bottom:16px;">` +
+              `<div style="font-size:13px;font-weight:800;color:#8c6218;margin:4px 0 8px 4px;">📅 ${dateStr}</div>`;
+            if (noteText.length > 3) {
+              html += `<div class="detail-card" style="margin-bottom:6px;padding:10px 12px;font-size:13.5px;color:#5c564d;">${noteText}</div>`;
+            }
+            if (links.length) {
+              html += `<div class="model-list">` + links.map(a => {
+                const href = a.getAttribute('href');
+                const target = a.getAttribute('target') ? ' target="_blank"' : '';
+                return `<a class="model-item" href="${href}"${target}><span class="model-name">${cleanText(a.textContent)}</span></a>`;
+              }).join('') + `</div>`;
+            }
+            html += `</div>`;
           }
           contentEl.innerHTML = html;
           return;
