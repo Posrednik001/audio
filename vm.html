@@ -611,23 +611,32 @@
               html += `<div class="detail-card" style="margin-bottom:6px;padding:10px 12px;font-size:13.5px;color:#5c564d;">${noteText}</div>`;
             }
             if (links.length) {
-              const folderMap = {
-                a: 'Акустические устройства', an: 'Антенны для радио и ТВ',
-                bp: 'Источники и блоки питания', d: 'Детские игрушки и конструкторы',
-                e: 'Электрофоны и проигрыватели', f: 'Кино и фототехника',
-                g: 'Граммофоны и патефоны', i: 'Измерительные приборы',
-                k: 'Комбинированная аппаратура', m: 'Магнитофоны и магнитолы',
-                mi: 'Микрофоны и гарнитуры', p: 'Проигрыватели и ЭПУ',
-                r: 'Радиоприёмники и радиолы', s: 'Связь и радиостанции',
-                t: 'Телевизоры', u: 'Усилители и тюнеры', c: 'Цветомузыкальные установки'
-              };
+              const folderRules = [
+                [/\/akust_/i, 'Акустические устройства'],
+                [/\/antenn/i, 'Антенны для радио и ТВ'],
+                [/\/bl_pit/i, 'Источники и блоки питания'],
+                [/\/igry|\/konstrukt/i, 'Детские игрушки и конструкторы'],
+                [/\/el_fon/i, 'Электрофоны и проигрыватели'],
+                [/\/kino|\/foto/i, 'Кино и фототехника'],
+                [/\/gram|\/patef/i, 'Граммофоны и патефоны'],
+                [/\/izmer/i, 'Измерительные приборы'],
+                [/\/komb_/i, 'Комбинированная аппаратура'],
+                [/\/magnit/i, 'Магнитофоны и магнитолы'],
+                [/\/mikrof/i, 'Микрофоны и гарнитуры'],
+                [/\/epu|\/proigr/i, 'Проигрыватели и ЭПУ'],
+                [/\/radiopriem|\/radiol/i, 'Радиоприёмники и радиолы'],
+                [/\/swjaz|\/radiost/i, 'Связь и радиостанции'],
+                [/\/tw/i, 'Телевизоры'],
+                [/\/usil|\/tjuner/i, 'Усилители и тюнеры'],
+                [/\/cwetomuz/i, 'Цветомузыкальные установки']
+              ];
               html += `<div class="model-list">` + links.map(a => {
                 const href = a.getAttribute('href') || '';
                 const target = a.getAttribute('target') ? ' target="_blank"' : '';
                 const title = cleanText(a.textContent).replace(/\.$/, '');
                 let rawUrl = href.startsWith('#u=') ? decodeURIComponent(href.slice(3)) : href;
-                const fm = rawUrl.match(/rw6ase\.narod\.ru\/([a-z]{1,2})\//i);
-                const cat = fm ? (folderMap[fm[1].toLowerCase()] || '') : '';
+                const foundRule = folderRules.find(([re]) => re.test(rawUrl));
+                const cat = foundRule ? foundRule[1] : '';
                 return `<a class="model-item" href="${href}"${target} style="flex-direction:column;align-items:flex-start;gap:3px;">` +
                   `<span class="model-name">${title}</span>` +
                   (cat ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${cat}</span>` : '') +
