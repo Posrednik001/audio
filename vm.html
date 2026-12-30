@@ -479,6 +479,31 @@
         }, { passive: true });
       }
     }
+        async function runSiteSearch(query) {
+      const q = String(query || '').trim();
+      if (!q) return;
+      loaderOverlay.classList.add('active');
+      window.scrollTo(0, 0);
+      try {
+        const res = await fetch(GAS_URL + '?q=' + encodeURIComponent(q));
+        const data = await res.json();
+        const items = data.results || [];
+        let html = closeBtnHtml + `<div class="page-title">Поиск: «${q}» (${items.length})</div>`;
+        if (!items.length) {
+          html += `<div class="detail-card"><div class="detail-desc">Ничего не найдено. Попробуйте изменить запрос (например, ввести только модель или марку).</div></div>`;
+        } else {
+          html += `<div class="model-list">` + items.map(m =>
+            `<a class="model-item" href="#u=${encodeURIComponent(m.u)}"><span class="model-name">${m.n}</span></a>`
+          ).join('') + `</div>`;
+        }
+        contentEl.innerHTML = html;
+      } catch (e) {
+        contentEl.innerHTML = closeBtnHtml + '<div class="page-title">Ошибка поиска</div>';
+      } finally {
+        loaderOverlay.classList.remove('active');
+      }
+    }
+
     async function loadPage(targetUrl) {
       loaderOverlay.classList.add('active');
       window.scrollTo(0, 0);
@@ -498,8 +523,8 @@
         if (catCards.length >= 2) {
           let html = '';
           if (targetUrl === BASE_DOMAIN + '/' || targetUrl === BASE_DOMAIN) {
-            html += `<form class="search-form" onsubmit="event.preventDefault();window.open('https://' + 'yandex.' + 'ru/sitesearch?searchid=206265&text=' + encodeURIComponent(this.q.value))">` +
-              `<input type="text" name="q" placeholder="Поиск по всему музею..."><button type="submit">Найти</button></form>`;
+            html += `<form class="search-form" onsubmit="event.preventDefault();runSiteSearch(this.q.value)">` +
+              `<input type="text" name="q" placeholder="Поиск по названию (напр. Горизонт)..."><button type="submit">Найти</button></form>`;
           } else {
             html += closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
           }
