@@ -207,7 +207,7 @@
 <body>
   <div class="phone-frame">
     <div class="top-bar">
-      <a href="#u=" class="home-link">☰ На главную</a>
+      <a href="#u=" class="home-link" onclick="if(location.hash==='#u=')loadPage(BASE_DOMAIN+'/')">☰ На главную</a>
     </div>
     <div id="content"></div>
   </div>
@@ -526,7 +526,7 @@
         if (catCards.length >= 2) {
           let html = '';
           if (targetUrl === BASE_DOMAIN + '/' || targetUrl === BASE_DOMAIN) {
-            html += `<form class="search-form" onsubmit="event.preventDefault();runSiteSearch(this.q.value)">` +
+            html += `<form class="search-form" onsubmit="event.preventDefault();if(this.q.value.trim())location.hash='q='+encodeURIComponent(this.q.value.trim())">` +
               `<input type="text" name="q" placeholder="Поиск по названию (напр. Горизонт)..."><button type="submit">Найти</button></form>`;
           } else {
             html += closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
@@ -591,9 +591,17 @@
         loaderOverlay.classList.remove('active');
       }
     }
+    function handleRoute() {
+      const h = location.hash;
+      if (h.startsWith('#q=')) {
+        runSiteSearch(decodeURIComponent(h.slice(3)));
+      } else {
+        loadPage(getTargetUrl());
+      }
+    }
+    window.addEventListener('hashchange', handleRoute);
+    handleRoute();
 
-    window.addEventListener('hashchange', () => loadPage(getTargetUrl()));
-    loadPage(getTargetUrl());
   </script>
 </body>
 </html>
