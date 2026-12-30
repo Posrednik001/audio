@@ -354,28 +354,35 @@
       return String(str || '').replace(/[\u00A0\s]+/g, ' ').replace(/^-+|-+$/g, '').trim();
     }
 
-    // Парсер уровней 1 и 2 (карточки с иконками, без склейки вложенных таблиц)
+    // Парсер уровней 1 и 2 (карточки разделов с картинками и без)
     function parseCategoryCards(doc, targetUrl) {
       const cards = [];
       const seen = new Set();
+      const isLevel2 = targetUrl.indexOf('/index0/') !== -1;
+
       doc.querySelectorAll('td').forEach(td => {
         if (td.querySelector('table')) return;
         const img = td.querySelector('img');
-        if (!img) return;
-        const src = img.getAttribute('src') || '';
-        if (/(lw|pw|ln|pn|ws|ls|rt20)\.gif|yadro|liveinternet|stat/i.test(src)) return;
+        const src = img ? (img.getAttribute('src') || '') : '';
+        const isDecor = /(lw|pw|ln|pn|ws|ls|rt20)\.gif|yadro|liveinternet|stat|spacer|1x1/i.test(src);
+
+        // На главной берем только ячейки с реальными картинками; на уровне 2 — также текстовые ячейки подразделов
+        if ((!img || isDecor) && !isLevel2) return;
 
         const nextTd = td.nextElementSibling;
         if (nextTd && nextTd.querySelector('table')) return;
 
         const link = td.querySelector('a') || (nextTd ? nextTd.querySelector('a') : null);
         const absHref = link ? resolveLink(link.getAttribute('href'), targetUrl) : '';
+        if (absHref === BASE_DOMAIN + '/' || absHref === BASE_DOMAIN + '/index.html') return;
 
         let imgSrc = '';
-        try { imgSrc = new URL(src, targetUrl).href; } catch (e) {}
+        if (img && !isDecor) {
+          try { imgSrc = new URL(src, targetUrl).href; } catch (e) {}
+        }
 
         let title = '', sub = '';
-        if (nextTd && cleanText(nextTd.textContent)) {
+        if (imgSrc && nextTd && cleanText(nextTd.textContent)) {
           const links = Array.from(nextTd.querySelectorAll('a'));
           if (links.length) {
             title = cleanText(links.map(a => a.textContent).join(' '));
@@ -391,7 +398,7 @@
           title = cleanText(clone.textContent);
         }
 
-        if (!title) return;
+        if (!title || title.length < 3 || /ВИРТУАЛЬНЫЙ МУЗЕЙ|Стартовая|На главную/i.test(title)) return;
         const key = absHref || ('text:' + title);
         if (seen.has(key)) return;
         seen.add(key);
@@ -542,13 +549,24 @@
           } else {
             html += closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
           }
+          const fallbackIcon = '<div style="width:54px;height:54px;border-radius:8px;background:#e6e1d6;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">📻</div>';
           html += `<div class="cat-list">` + catCards.map(c => {
+            const thumb = c.imgSrc ? `<img src="${c.imgSrc}" alt="">` : fallbackIcon;
             if (!c.absHref) {
               return `<div class="cat-card" style="opacity:0.55;cursor:default;">` +
-                `<img src="${c.imgSrc}" alt=""><div class="cat-card-text">` +
+                `${thumb}<div class="cat-card-text">` +
                 `<div class="cat-card-title">${c.title}</div>` +
                 `<div class="cat-card-sub">Раздел пока не заполнен</div>` +
                 `</div></div>`;
+            }
+            const href = isInternalHtml(c.absHref) ? ('#u=' + encodeURIComponent(c.absHref)) : c.absHref;
+            const target = isInternalHtml(c.absHref) ? '' : ' target="_blank"';
+            return `<a class="cat-card" href="${href}"${target}>` +
+              `${thumb}<div class="cat-card-text">` +
+              `<div class="cat-card-title">${c.title}</div>` +
+              (c.sub ? `<div class="cat-card-sub">${c.sub}</div>` : '') +
+              `</div></a>`;
+          }).join('') + `</div>`;
             }
             const href = isInternalHtml(c.absHref) ? ('#u=' + encodeURIComponent(c.absHref)) : c.absHref;
             const target = isInternalHtml(c.absHref) ? '' : ' target="_blank"';
