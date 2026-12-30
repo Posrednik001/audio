@@ -487,6 +487,111 @@
           docs.push({ href: abs, label });
         }
       });
+
+      let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
+      html += `<div class="detail-card"><div class="detail-desc">${mainText || 'Описание отсутствует.'}</div>`;
+      if (credits) html += `<div class="detail-credits">${credits}</div>`;
+      if (docs.length) {
+        html += `<div class="doc-links">` + docs.map(d => `<a class="doc-btn" href="${d.href}" target="_blank">📄 ${d.label}</a>`).join('') + `</div>`;
+      }
+      html += `</div>`;
+
+      galleryPhotos = photos;
+      if (photos.length) {
+        html += `<div class="slider-wrap">` +
+          (photos.length > 1 ? `<button type="button" class="inline-nav inline-prev" onclick="document.getElementById('inlineSlider').scrollBy({left:-360,behavior:'smooth'})">‹</button>` : '') +
+          `<div class="photo-grid" id="inlineSlider">` +
+          photos.map((src, idx) => `<div class="photo-item" onclick="openGallery(${idx})"><img src="${src}" loading="lazy" alt=""></div>`).join('') +
+          `</div>` +
+          (photos.length > 1 ? `<button type="button" class="inline-nav inline-next" onclick="document.getElementById('inlineSlider').scrollBy({left:360,behavior:'smooth'})">›</button>` : '') +
+          (photos.length > 1 ? `<div class="slider-dots" id="sliderDots">` + photos.map((_, idx) => `<span class="slider-dot${idx === 0 ? ' active' : ''}"></span>`).join('') + `</div>` : '') +
+          `</div>`;
+      }
+      contentEl.innerHTML = html;
+
+      const slider = document.getElementById('inlineSlider');
+      const dots = document.querySelectorAll('#sliderDots .slider-dot');
+      if (slider && dots.length) {
+        slider.addEventListener('scroll', () => {
+          const idx = Math.round(slider.scrollLeft / slider.clientWidth);
+          dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        }, { passive: true });
+      }
+    }
+
+    async function runSiteSearch(query) {
+      const q = String(query || '').trim();
+      if (!q) return;
+      loaderOverlay.classList.add('active');
+      window.scrollTo(0, 0);
+      try {
+        const res = await fetch(GAS_URL + '?q=' + encodeURIComponent(q));
+        const data = await res.json();
+        const items = data.results || [];
+        let html = closeBtnHtml + `<div class="page-title">Поиск: «${q}» (${items.length})</div>`;
+        if (!items.length) {
+          html += `<div class="detail-card"><div class="detail-desc">Ничего не найдено. Попробуйте изменить запрос (например, ввести только модель или марку).</div></div>`;
+        } else {
+          html += `<div class="model-list">` + items.map(m =>
+            `<a class="model-item" href="#u=${encodeURIComponent(m.u)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
+            `<span class="model-name">${m.n}</span>` +
+            (m.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${m.c}</span>` : '') +
+            `</a>`
+          ).join('') + `</div>`;
+        }
+        contentEl.innerHTML = html;
+      } catch (e) {
+        contentEl.innerHTML = closeBtnHtml + '<div class="page-title">Ошибка поиска</div>';
+      } finally {
+        loaderOverlay.classList.remove('active');
+      }
+    }
+
+    async function loadPage(targetUrl) {
+      loaderOverlay.classList.add('active');
+      window.scrollTo(0, 0);
+      try {
+        const res = await fetch(GAS_URL + '?u=' + encodeURIComponent(targetUrl));
+        const data = await res.json();
+        const doc = new DOMParser().parseFromString(data.html, 'text/html');
+        doc.querySelectorAll('script, style, link').forEach(el => el.remove());
+
+        const rawTitle = cleanText(doc.title).replace(/''/g, '"').replace(/\.$/, '');
+        const pageTitle = rawTitle || 'Справочник техники XX века';
+
+        if (/\/index0\/wg\.html?$/i.test(targetUrl)) {
+          const clone = doc.body.cloneNode(true);
+          clone.querySelectorAll('img, script, style').forEach(el => el.remove());
+          const rawBody = cleanText(clone.textContent).replace(/ВИРТУАЛЬНЫЙ МУЗЕЙ И СПРАВОЧНИК ОТЕЧЕСТВЕННАЯ ТЕХНИКА XX ВЕКА/gi, '').trim();
+          const linkedText = rawBody.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/g, '<a href="mailto:$1" style="color:#0b57d0;font-weight:700;">$1</a>');
+          contentEl.innerHTML = closeBtnHtml +
+            `<div class="page-title">${pageTitle}</div>` +
+            `<div class="detail-card"><div class="detail-desc">${linkedText}</div></div>`;
+          return;
+        }
+
+        if (/\/index0\/new\.html?$/i.test(targetUrl)) {
+          const clone = doc.body.cloneNode(true);
+          clone.querySelectorAll('img, script, style').forEach(el => el.remove());
+          clone.querySelectorAll('a[href]').forEach(a => {
+            const abs = resolveLink(a.getAttribute('href'), targetUrl);
+            if (isInternalHtml(abs)) {
+              a.setAttribute('href', '#u=' + encodeURIComponent(abs));
+            } else {
+              a.setAttribute('href', abs);
+              a.setAttribute('target', '_blank');
+            }
+            a.style.color = '#0b57d0';
+            a.style.fontWeight = '600';
+            a.style.textDecoration = 'none';
+          });
+
+          const rawHtml = clone.innerHTML
+            .replace(/<\/(p|div|tr|li)>/gi, '<br>')
+            .replace(/<\/?(table|tbody|td|th|font|center|b|strong|p|div|li)[^>]*>/gi, ' ')
+            .replace(/&nbsp;/gi, ' ');
+          const parts = rawHtml.split(/(\b\d{2}\.\d{2}\.\d{4}\b)/);
+
           const cleanNewTitle = pageTitle.replace(/\s*от\.+$/i, '');
           let html = closeBtnHtml + `<div class="page-title">${cleanNewTitle}</div>`;
           for (let i = 1; i < parts.length; i += 2) {
