@@ -4,12 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ScanPoster — Сканер афиш кино и концертов</title>
-    <script>
-    const tessScript = document.createElement('script');
-    tessScript.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-    document.head.appendChild(tessScript);
-  </script>
-
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -262,37 +256,26 @@
       };
       previewImg.src = url;
     });
-
-    // 3. Распознавание текста с постера через Tesseract.js
+    // 3. Распознавание афиши через Gemini API в Google Apps Script
     async function recognizePoster(imageDataUrl) {
-      if (typeof Tesseract === 'undefined') {
-        statusLine.textContent = 'Библиотека OCR ещё грузится, нажмите ещё раз через 2 сек.';
-        return;
-      }
-      statusLine.textContent = 'Читаем текст с афиши (OCR)...';
+      statusLine.textContent = 'Распознаём афишу через Gemini...';
       resultArea.innerHTML = '';
       try {
-        const res = await Tesseract.recognize(imageDataUrl, 'rus+eng');
-        const rawText = res.data.text || '';
-        const cleaned = rawText
-          .replace(/\b\d{1,2}\+\b/g, ' ')
-          .replace(/в\s+кино\s+с\s+\d+\s+[а-я]+/gi, ' ')
-          .replace(/[^а-яёa-z0-9\s\.\-]/gi, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .split(' ')
-          .filter(w => w.length > 1)
-          .slice(0, 5)
-          .join(' ');
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({ image: imageDataUrl, city: citySelect.value })
+        });
+        const data = await res.json();
 
-        queryInput.value = cleaned;
-        if (cleaned) {
-          fetchEventInfo(cleaned);
+        if (data.query) queryInput.value = data.query;
+        if (data.status === 'ok') {
+          renderResult(data);
+          statusLine.textContent = '';
         } else {
-          statusLine.textContent = 'Текст не распознан — введите название вручную';
+          statusLine.textContent = data.message || 'Не удалось распознать афишу — уточните название вручную';
         }
       } catch (err) {
-        statusLine.textContent = 'Ошибка OCR: ' + (err && err.message ? err.message : err);
+        statusLine.textContent = 'Ошибка соединения: ' + (err && err.message ? err.message : err);
       }
     }
 
