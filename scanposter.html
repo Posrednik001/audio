@@ -245,7 +245,6 @@
       mediaStream.getTracks().forEach(t => t.stop());
       recognizePoster(dataUrl);
     });
-
     // Загрузка тестового фото с диска
     document.getElementById('fileInput').addEventListener('change', e => {
       const file = e.target.files[0];
@@ -255,19 +254,26 @@
         previewImg.style.display = 'block';
         camVideo.style.display = 'none';
         placeholderTxt.style.display = 'none';
-        recognizePoster(url);
+        const scale = Math.min(1, 1000 / previewImg.naturalWidth);
+        workCanvas.width = Math.round(previewImg.naturalWidth * scale);
+        workCanvas.height = Math.round(previewImg.naturalHeight * scale);
+        workCanvas.getContext('2d').drawImage(previewImg, 0, 0, workCanvas.width, workCanvas.height);
+        recognizePoster(workCanvas.toDataURL('image/jpeg', 0.9));
       };
       previewImg.src = url;
     });
 
     // 3. Распознавание текста с постера через Tesseract.js
-    async function recognizePoster(imageSource) {
+    async function recognizePoster(imageDataUrl) {
+      if (typeof Tesseract === 'undefined') {
+        statusLine.textContent = 'Библиотека OCR ещё грузится, нажмите ещё раз через 2 сек.';
+        return;
+      }
       statusLine.textContent = 'Читаем текст с афиши (OCR)...';
       resultArea.innerHTML = '';
       try {
-        const res = await Tesseract.recognize(imageSource, 'rus+eng', { workerBlobURL: false });
+        const res = await Tesseract.recognize(imageDataUrl, 'rus+eng');
         const rawText = res.data.text || '';
-        // Очищаем распознанный текст от мусора, дат и возрастных плашек
         const cleaned = rawText
           .replace(/\b\d{1,2}\+\b/g, ' ')
           .replace(/в\s+кино\s+с\s+\d+\s+[а-я]+/gi, ' ')
@@ -286,7 +292,7 @@
           statusLine.textContent = 'Текст не распознан — введите название вручную';
         }
       } catch (err) {
-        statusLine.textContent = 'Ошибка распознавания текста';
+        statusLine.textContent = 'Ошибка OCR: ' + (err && err.message ? err.message : err);
       }
     }
 
