@@ -73,14 +73,12 @@
     }
     .ai-verdict-title { font-size: 18px; font-weight: 800; color: #141210; }
     .ai-verdict-sub { font-size: 13.5px; color: #5c564d; margin-top: 3px; }
-    .scan-match-btn {
-      display: flex !important; flex-direction: column; align-items: flex-start; gap: 3px;
-      background: #e9f6ec !important; border: 1px solid #9fd4ad !important;
-      padding: 12px 14px; border-radius: 10px; text-decoration: none; color: #133a1e !important;
+    .scan-match-top {
+      background: #e9f6ec !important;
+      border-color: #9fd4ad !important;
     }
-    .scan-match-btn .model-name { color: #10381b; font-weight: 700; }
-    .scan-match-btn .model-meta { color: #2e6b3e; white-space: normal; font-weight: 500; }
-
+    .scan-match-top .model-name { color: #10381b; font-weight: 700; }
+    .scan-match-top .model-meta { color: #2e6b3e; }
     #content { position: relative; padding: 14px 12px 0; }
     .content-close {
       position: absolute; top: 10px; right: 12px; z-index: 10;
@@ -928,12 +926,13 @@
          const matches = data.matches || [];
         if (matches.length) {
           html += `<div style="font-size:13px;font-weight:800;color:#6e675d;margin:0 0 8px 4px;">Найдено в каталоге музея (${matches.length}):</div>`;
-          html += `<div class="model-list">` + matches.map(m => {
+          html += `<div class="model-list">` + matches.map((m, idx) => {
             const cleanUrl = String(m.u || '').replace(/^http:\/\/(www\.)?rw6ase\.narod\.ru/i, BASE_DOMAIN);
             const cleanTitle = cleanText(m.n).replace(/\.$/, '');
-            return `<a class="scan-match-btn" href="#u=${encodeURIComponent(cleanUrl)}" onclick="location.hash='u=${encodeURIComponent(cleanUrl)}';return false;">` +
+            const topCls = idx === 0 ? ' scan-match-top' : '';
+            return `<a class="model-item${topCls}" href="#u=${encodeURIComponent(cleanUrl)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
               `<span class="model-name">${cleanTitle}</span>` +
-              (m.c ? `<span class="model-meta">${m.c}</span>` : '') +
+              (m.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${m.c}</span>` : '') +
               `</a>`;
           }).join('') + `</div>`;
         } else {
