@@ -29,6 +29,50 @@
     }
 
     .home-link { color: #dfa338; font-weight: 700; text-decoration: none; font-size: 15px; }
+    .mode-switch {
+      display: flex; background: #2a2723; padding: 3px; border-radius: 9px;
+      border: 1px solid #3d3832; gap: 3px;
+    }
+    .mode-btn {
+      padding: 5px 10px; border-radius: 7px; font-size: 13px; font-weight: 700;
+      text-decoration: none; color: #b8b0a2; transition: all 0.15s;
+    }
+    .mode-btn.active { background: #dfa338; color: #141210; }
+
+    /* Экран режима «Сканер» */
+    .scanner-card {
+      background: #181614; border-radius: 14px; overflow: hidden;
+      border: 1px solid #35312c; margin-bottom: 14px; color: #f4f1ea;
+    }
+    .scan-preview {
+      width: 100%; min-height: 230px; max-height: 340px;
+      display: flex; align-items: center; justify-content: center;
+      background: #100f0e; overflow: hidden;
+    }
+    .scan-preview video, .scan-preview img {
+      width: 100%; height: auto; max-height: 340px; object-fit: contain; display: none;
+    }
+    .scan-hint { color: #9c9488; font-size: 14px; text-align: center; padding: 24px 18px; line-height: 1.45; }
+    .scan-btns {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px;
+      background: #201e1b;
+    }
+    .s-btn {
+      padding: 11px 10px; border-radius: 10px; border: none;
+      font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .s-btn-gold { background: #dfa338; color: #141210; grid-column: 1 / -1; }
+    .s-btn-dark { background: #2e2a25; color: #f4f1ea; border: 1px solid #453f38; }
+    .ai-verdict {
+      background: #fff; border: 1px solid #e2ddd2; border-radius: 12px;
+      padding: 13px 14px; margin-bottom: 12px;
+    }
+    .ai-verdict-badge {
+      display: inline-block; font-size: 11.5px; font-weight: 800; text-transform: uppercase;
+      background: #fef3d6; color: #8c6218; padding: 2px 8px; border-radius: 6px; margin-bottom: 6px;
+    }
+    .ai-verdict-title { font-size: 18px; font-weight: 800; color: #141210; }
+    .ai-verdict-sub { font-size: 13.5px; color: #5c564d; margin-top: 3px; }
 
     #content { position: relative; padding: 14px 12px 0; }
     .content-close {
@@ -207,10 +251,15 @@
 <body>
   <div class="phone-frame">
     <div class="top-bar">
-      <a href="#u=" class="home-link" onclick="if(location.hash==='#u=')loadPage(BASE_DOMAIN+'/')">☰ На главную</a>
+      <a href="#u=" class="home-link" onclick="if(location.hash==='#u='||!location.hash)loadPage(BASE_DOMAIN+'/')">Музей XX века</a>
+      <div class="mode-switch">
+        <a href="#u=" class="mode-btn active" id="modeCatalogBtn">📖 Каталог</a>
+        <a href="#scan" class="mode-btn" id="modeScanBtn">📷 Сканер</a>
+      </div>
     </div>
     <div id="content"></div>
   </div>
+  <canvas id="scanCanvas" style="display:none;"></canvas>
 
   <div class="loader-overlay" id="loaderOverlay">
     <div class="spinner"></div>
@@ -761,14 +810,156 @@
       } catch (e) {}
     }
 
+    let activeStream = null;
+    let lastScanHtml = '';
+
+    function stopCameraStream() {
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+      }
+    }
+
+    function openScannerMode() {
+      stopCameraStream();
+      window.scrollTo(0, 0);
+      contentEl.innerHTML = `
+        <div class="page-title" style="margin-top:4px;">Определитель техники по фото</div>
+        <div class="scanner-card">
+          <div class="scan-preview">
+            <div class="scan-hint" id="scanHint">Сфотографируйте радиоприёмник, магнитофон или телевизор — нейросеть определит модель и найдёт её в каталоге музея</div>
+            <video id="scanVideo" autoplay playsinline></video>
+            <img id="scanPreviewImg" alt="">
+          </div>
+          <div class="scan-btns">
+            <button type="button" class="s-btn s-btn-dark" id="btnOpenCam">📷 Включить камеру</button>
+            <label class="s-btn s-btn-dark">
+              🖼 Выбрать фото
+              <input type="file" id="scanFileInput" accept="image/*" style="display:none;">
+            </label>
+            <button type="button" class="s-btn s-btn-gold" id="btnTakeSnap" style="display:none;">⚡ Снять и распознать</button>
+          </div>
+        </div>
+        <div id="scanResults">${lastScanHtml}</div>
+      `;
+
+      const video = document.getElementById('scanVideo');
+      const imgEl = document.getElementById('scanPreviewImg');
+      const hint = document.getElementById('scanHint');
+      const snapBtn = document.getElementById('btnTakeSnap');
+      const canvas = document.getElementById('scanCanvas');
+
+      document.getElementById('btnOpenCam').onclick = async () => {
+        try {
+          activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          video.srcObject = activeStream;
+          video.style.display = 'block';
+          imgEl.style.display = 'none';
+          hint.style.display = 'none';
+          snapBtn.style.display = 'block';
+        } catch (e) {
+          alert('Не удалось получить доступ к камере. Проверьте разрешения браузера.');
+        }
+      };
+
+      snapBtn.onclick = () => {
+        if (!activeStream) return;
+        const scale = Math.min(1, 900 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        imgEl.src = dataUrl;
+        imgEl.style.display = 'block';
+        video.style.display = 'none';
+        snapBtn.style.display = 'none';
+        stopCameraStream();
+        sendPhotoToScanner(dataUrl);
+      };
+
+      document.getElementById('scanFileInput').onchange = e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        stopCameraStream();
+        const url = URL.createObjectURL(file);
+        imgEl.onload = () => {
+          imgEl.style.display = 'block';
+          video.style.display = 'none';
+          snapBtn.style.display = 'none';
+          hint.style.display = 'none';
+          const scale = Math.min(1, 900 / imgEl.naturalWidth);
+          canvas.width = Math.round(imgEl.naturalWidth * scale);
+          canvas.height = Math.round(imgEl.naturalHeight * scale);
+          canvas.getContext('2d').drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+          sendPhotoToScanner(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        imgEl.src = url;
+      };
+    }
+
+    async function sendPhotoToScanner(jpegDataUrl) {
+      const resBox = document.getElementById('scanResults');
+      loaderOverlay.classList.add('active');
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({ image: jpegDataUrl })
+        });
+        const data = await res.json();
+        if (data.status !== 'ok' || !data.ai) {
+          resBox.innerHTML = `<div class="detail-card"><div class="detail-desc">${data.message || 'Не удалось распознать аппарат. Попробуйте снять крупнее.'}</div></div>`;
+          return;
+        }
+
+        const ai = data.ai;
+        let html = `<div class="ai-verdict">` +
+          `<div class="ai-verdict-badge">${ai.deviceType || 'Результат распознавания'}</div>` +
+          `<div class="ai-verdict-title">${ai.model}</div>` +
+          (ai.details ? `<div class="ai-verdict-sub">${ai.details}</div>` : '') +
+          `</div>`;
+
+        const matches = data.matches || [];
+        if (matches.length) {
+          html += `<div style="font-size:13px;font-weight:800;color:#6e675d;margin:0 0 8px 4px;">Найдено в каталоге музея (${matches.length}):</div>`;
+          html += `<div class="model-list">` + matches.map(m =>
+            `<a class="model-item" href="#u=${encodeURIComponent(m.u)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
+            `<span class="model-name">${m.n}</span>` +
+            (m.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${m.c}</span>` : '') +
+            `</a>`
+          ).join('') + `</div>`;
+        } else {
+          html += `<div class="detail-card"><div class="detail-desc">Точная карточка не найдена автоматически. <a href="#q=${encodeURIComponent(ai.model)}" style="color:#0b57d0;font-weight:700;">Попробовать найти «${ai.model}» через поиск →</a></div></div>`;
+        }
+
+        lastScanHtml = html;
+        resBox.innerHTML = html;
+      } catch (e) {
+        resBox.innerHTML = `<div class="detail-card"><div class="detail-desc">Ошибка соединения при распознавании.</div></div>`;
+      } finally {
+        loaderOverlay.classList.remove('active');
+      }
+    }
+
     function handleRoute() {
       const h = location.hash;
-      if (h.startsWith('#q=')) {
-        runSiteSearch(decodeURIComponent(h.slice(3)));
+      const btnCat = document.getElementById('modeCatalogBtn');
+      const btnScan = document.getElementById('modeScanBtn');
+
+      if (h === '#scan') {
+        btnCat.classList.remove('active');
+        btnScan.classList.add('active');
+        openScannerMode();
       } else {
-        const target = getTargetUrl();
-        if (target === BASE_DOMAIN + '/' || target === BASE_DOMAIN) logUniqueVisit();
-        loadPage(target);
+        stopCameraStream();
+        btnScan.classList.remove('active');
+        btnCat.classList.add('active');
+        if (h.startsWith('#q=')) {
+          runSiteSearch(decodeURIComponent(h.slice(3)));
+        } else {
+          const target = getTargetUrl();
+          if (target === BASE_DOMAIN + '/' || target === BASE_DOMAIN) logUniqueVisit();
+          loadPage(target);
+        }
       }
     }
     window.addEventListener('hashchange', handleRoute);
