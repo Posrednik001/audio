@@ -541,14 +541,7 @@
           docs.push({ href: abs, label });
         }
       });
-
       let html = closeBtnHtml + `<div class="page-title">${pageTitle}</div>`;
-      html += `<div class="detail-card"><div class="detail-desc">${mainText || 'Описание отсутствует.'}</div>`;
-      if (credits) html += `<div class="detail-credits">${credits}</div>`;
-      if (docs.length) {
-        html += `<div class="doc-links">` + docs.map(d => `<a class="doc-btn" href="${d.href}" target="_blank">📄 ${d.label}</a>`).join('') + `</div>`;
-      }
-      html += `</div>`;
 
       galleryPhotos = photos;
       if (photos.length) {
@@ -561,6 +554,13 @@
           (photos.length > 1 ? `<div class="slider-dots" id="sliderDots">` + photos.map((_, idx) => `<span class="slider-dot${idx === 0 ? ' active' : ''}"></span>`).join('') + `</div>` : '') +
           `</div>`;
       }
+
+      html += `<div class="detail-card"><div class="detail-desc">${mainText || 'Описание отсутствует.'}</div>`;
+      if (credits) html += `<div class="detail-credits">${credits}</div>`;
+      if (docs.length) {
+        html += `<div class="doc-links">` + docs.map(d => `<a class="doc-btn" href="${d.href}" target="_blank">📄 ${d.label}</a>`).join('') + `</div>`;
+      }
+      html += `</div>`;
       contentEl.innerHTML = html;
 
       const slider = document.getElementById('inlineSlider');
