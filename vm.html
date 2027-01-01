@@ -915,29 +915,34 @@
           resBox.innerHTML = `<div class="detail-card"><div class="detail-desc">${data.message || 'Не удалось распознать аппарат. Попробуйте снять крупнее.'}</div></div>`;
           return;
         }
-
         const ai = data.ai;
-        let html = `<div class="ai-verdict">` +
-          `<div class="ai-verdict-badge">${ai.deviceType || 'Результат распознавания'}</div>` +
-          `<div class="ai-verdict-title">${ai.model}</div>` +
-          (ai.details ? `<div class="ai-verdict-sub">${ai.details}</div>` : '') +
-          `</div>`;
+        const matches = data.matches || [];
+        let html = '';
 
-         const matches = data.matches || [];
         if (matches.length) {
-          html += `<div style="font-size:13px;font-weight:800;color:#6e675d;margin:0 0 8px 4px;">Найдено в каталоге музея (${matches.length}):</div>`;
-          html += `<div class="model-list">` + matches.map((m, idx) => {
-            const cleanUrl = String(m.u || '').replace(/^http:\/\/(www\.)?rw6ase\.narod\.ru/i, BASE_DOMAIN);
-            const cleanTitle = cleanText(m.n).replace(/\.$/, '');
-            const topCls = idx === 0 ? ' scan-match-top' : '';
-            return `<a class="model-item${topCls}" href="#u=${encodeURIComponent(cleanUrl)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
-              `<span class="model-name">${cleanTitle}</span>` +
-              (m.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${m.c}</span>` : '') +
-              `</a>`;
-          }).join('') + `</div>`;
-        } else {
+          const top = matches[0];
+          const topUrl = String(top.u || '').replace(/^http:\/\/(www\.)?rw6ase\.narod\.ru/i, BASE_DOMAIN);
+          const topTitle = cleanText(top.n).replace(/\.$/, '');
 
-          html += `<div class="detail-card"><div class="detail-desc">Точная карточка не найдена автоматически. <a href="#q=${encodeURIComponent(ai.model)}" style="color:#0b57d0;font-weight:700;">Попробовать найти «${ai.model}» через поиск →</a></div></div>`;
+          html += `<div class="model-list" style="margin-bottom:14px;">` +
+            `<a class="model-item scan-match-top" href="#u=${encodeURIComponent(topUrl)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
+            `<span class="model-name">${topTitle}</span>` +
+            (top.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${top.c}</span>` : '') +
+            `</a></div>`;
+
+          if (matches.length > 1) {
+            html += `<div style="font-size:13px;font-weight:800;color:#6e675d;margin:0 0 8px 4px;">Похожие в каталоге (${matches.length - 1}):</div>`;
+            html += `<div class="model-list">` + matches.slice(1).map(m => {
+              const cleanUrl = String(m.u || '').replace(/^http:\/\/(www\.)?rw6ase\.narod\.ru/i, BASE_DOMAIN);
+              const cleanTitle = cleanText(m.n).replace(/\.$/, '');
+              return `<a class="model-item" href="#u=${encodeURIComponent(cleanUrl)}" style="flex-direction:column;align-items:flex-start;gap:3px;">` +
+                `<span class="model-name">${cleanTitle}</span>` +
+                (m.c ? `<span class="model-meta" style="white-space:normal;font-weight:500;">${m.c}</span>` : '') +
+                `</a>`;
+            }).join('') + `</div>`;
+          }
+        } else {
+          html += `<div class="detail-card"><div class="detail-desc">Модель <b>${ai.model}</b> не найдена автоматически. <a href="#q=${encodeURIComponent(ai.model)}" style="color:#0b57d0;font-weight:700;">Найти в каталоге →</a></div></div>`;
         }
 
         lastScanHtml = html;
