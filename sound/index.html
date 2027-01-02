@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Цветомузыка — Живой свет для ТВ и смартфона</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0a0e; color: #fff; user-select: none;
+      overscroll-behavior: none;
+    }
+
+    /* Холст света и матовое стекло */
+    #lightCanvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      display: block; z-index: 1;
+    }
+    .glass-layer {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      backdrop-filter: blur(42px) saturate(1.4);
+      -webkit-backdrop-filter: blur(42px) saturate(1.4);
+      transition: background 0.5s ease;
+    }
+    body.theme-dark .glass-layer { background: rgba(10, 9, 14, 0.28); }
+    body.theme-neon .glass-layer { background: rgba(5, 4, 10, 0.12); }
+    body.theme-light .glass-layer { background: rgba(248, 244, 236, 0.58); }
+
+    /* Карточка подключения на экране ТВ / ПК */
+    .tv-connect-card {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 10; background: rgba(18, 17, 22, 0.88);
+      backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px; padding: 26px 30px; text-align: center;
+      max-width: 380px; width: 90%; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .tv-connect-card.hidden {
+      opacity: 0; pointer-events: none; transform: translate(-50%, -46%) scale(0.95);
+    }
+    .tv-badge {
+      display: inline-block; background: #dfa338; color: #141210;
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 6px; margin-bottom: 10px; letter-spacing: 0.5px;
+    }
+    .tv-title { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+    .tv-sub { font-size: 13.5px; color: #b8b2a8; line-height: 1.4; margin-bottom: 16px; }
+    .qr-wrap {
+      background: #fff; padding: 12px; border-radius: 14px;
+      display: inline-block; margin-bottom: 12px;
+    }
+    .qr-wrap img { width: 170px; height: 170px; display: block; }
+    .room-code {
+      font-family: monospace; font-size: 26px; font-weight: 800;
+      letter-spacing: 6px; color: #dfa338; margin-bottom: 14px;
+    }
+    .btn-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 14px;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .btn-gold { background: #dfa338; color: #141210; }
+    .btn-dark { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .btn:active { transform: scale(0.97); }
+
+    /* Верхняя мини-панель управления на ТВ */
+    .top-hud {
+      position: fixed; top: 16px; left: 16px; right: 16px; z-index: 9;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      transition: opacity 0.4s ease;
+    }
+    .top-hud.faded { opacity: 0; pointer-events: none; }
+    .hud-pill {
+      background: rgba(18, 17, 22, 0.78); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+      padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+      font-size: 12.5px; color: #e5dfd5;
+    }
+    .dot-status { width: 8px; height: 8px; border-radius: 50%; background: #dfa338; }
+    .dot-status.live { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+    /* Экран пульта-микрофона (для смартфона) */
+    .remote-panel {
+      position: fixed; inset: 0; z-index: 20;
+      background: #121116; display: none; flex-direction: column;
+      justify-content: space-between; padding: 22px 20px 28px;
+    }
+    .remote-panel.active { display: flex; }
+    .remote-header { text-align: center; }
+    .remote-status {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #1e1c24; padding: 7px 14px; border-radius: 20px;
+      font-size: 13px; font-weight: 600; margin-top: 8px;
+    }
+    .bars-box {
+      display: flex; justify-content: center; align-items: flex-end;
+      gap: 16px; height: 170px; padding: 20px;
+      background: #19181f; border-radius: 18px; border: 1px solid #2a2833;
+    }
+    .ch-col { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1; height: 100%; justify-content: flex-end; }
+    .ch-bar {
+      width: 100%; max-width: 44px; min-height: 10px; height: 12%;
+      border-radius: 10px; transition: height 0.06s linear;
+    }
+    .ch-label { font-size: 11px; color: #9e988e; font-weight: 700; }
+    .slider-box {
+      background: #19181f; padding: 14px 16px; border-radius: 14px;
+      border: 1px solid #2a2833;
+    }
+    .slider-box label {
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: #ccc6bc; margin-bottom: 8px;
+    }
+    .slider-box input[type="range"] { width: 100%; accent-color: #dfa338; }
+
+    /* Чёрный экран энергосбережения на телефоне */
+    .eco-curtain {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: #000; color: #555; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 24px;
+    }
+    .eco-curtain.active { display: flex; }
+  </style>
+</head>
+<body class="theme-dark">
+  <canvas id="lightCanvas"></canvas>
+  <div class="glass-layer"></div>
+
+  <!-- Верхняя панель ТВ / ПК -->
+  <div class="top-hud" id="topHud">
+    <div class="hud-pill">
+      <span class="dot-status" id="connDot"></span>
+      <span id="connText">Ожидание телефона • Код: <b id="hudRoomCode">----</b></span>
+    </div>
+    <div class="hud-pill">
+      <button class="btn btn-dark" id="btnTheme">🎨 Тема: Клуб</button>
+      <button class="btn btn-dark" id="btnShowQr">📱 QR</button>
+      <button class="btn btn-dark" id="btnFs">⛶ Экран</button>
+    </div>
+  </div>
+
+  <!-- Карточка с QR-кодом на экране ТВ -->
+  <div class="tv-connect-card" id="tvCard">
+    <div class="tv-badge">Режим Smart TV / Экран</div>
+    <div class="tv-title">Подключите телефон как микрофон</div>
+    <div class="tv-sub">Отсканируйте QR-код камерой смартфона и положите телефон рядом с колонкой</div>
+    <div class="qr-wrap"><img id="qrImg" src="" alt="QR"></div>
+    <div class="room-code" id="cardRoomCode">----</div>
+    <div class="btn-row">
+      <button class="btn btn-gold" id="btnLocalMic">🎤 Слушать с этого устройства</button>
+      <button class="btn btn-dark" id="btnHideCard">Скрыть окно</button>
+    </div>
+  </div>
+
+  <!-- Интерфейс пульта-микрофона (открывается на телефоне по QR) -->
+  <div class="remote-panel" id="remotePanel">
+    <div class="remote-header">
+      <div class="tv-badge">Пульт-микрофон • Волна <span id="remRoomCode">----</span></div>
+      <div class="tv-title">Передача света на экран ТВ</div>
+      <div class="remote-status">
+        <span class="dot-status" id="remDot"></span>
+        <span id="remStatusText">Подключение к телевизору...</span>
+      </div>
+    </div>
+
+    <div class="bars-box">
+      <div class="ch-col"><div class="ch-bar" id="bar0" style="background:#ff2a4b;"></div><span class="ch-label">БАС</span></div>
+      <div class="ch-col"><div class="ch-bar" id="bar1" style="background:#ffb800;"></div><span class="ch-label">НИЗ-СР</span></div>
+      <div class="ch-col"><div class="ch-bar" id="bar2" style="background:#00e676;"></div><span class="ch-label">ВЕРХ-СР</span></div>
+      <div class="ch-col"><div class="ch-bar" id="bar3" style="background:#2979ff;"></div><span class="ch-label">ВЫСОКИЕ</span></div>
+    </div>
+
+    <div class="slider-box">
+      <label><span>Чувствительность микрофона</span><b id="sensVal">1.4x</b></label>
+      <input type="range" id="sensSlider" min="0.5" max="3.5" step="0.1" value="1.4">
+    </div>
+
+    <div class="btn-row" style="flex-direction:column;gap:10px;">
+      <button class="btn btn-gold" id="btnStartMic" style="padding:14px;font-size:15px;">🎤 Включить микрофон</button>
+      <button class="btn btn-dark" id="btnEco" style="padding:12px;">🌙 Тёмный режим (экономия заряда)</button>
+    </div>
+  </div>
+
+  <!-- Чёрная шторка энергосбережения на телефоне -->
+  <div class="eco-curtain" id="ecoCurtain">
+    <div style="font-size:15px;margin-bottom:8px;">Микрофон работает, свет передаётся на ТВ</div>
+    <div style="font-size:12px;">Нажмите в любое место экрана, чтобы вернуть кнопки</div>
+  </div>
+
+  <script>
+    const GAS_RELAY = 'https://' + 'script.google.com' + '/macros/s/AKfycbwczCGVALPi0ZL8b-1FlgTi0kcP6rBV70AuYzOlvoDW2Pbr777AQzbJHehKsLHHjzJQ/exec';
+
+    const canvas = document.getElementById('lightCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0;
+
+    function resizeCanvas() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Текущие уровни 4 каналов (бас, низ-ср, верх-ср, высокие) и целевые значения
+    let levels = [0.15, 0.15, 0.15, 0.15];
+    let targetLevels = [0.15, 0.15, 0.15, 0.15];
+    let lastPacketTime = 0;
+
+    // 8 цветовых ламп для широкого экрана 16:9
+    const lamps = [
+      { ch: 0, bx: 0.18, by: 0.28, sp: 0.7, ph: 0.0, col: [255, 36, 66] },
+      { ch: 0, bx: 0.82, by: 0.72, sp: 0.6, ph: 2.1, col: [255, 55, 30] },
+      { ch: 1, bx: 0.78, by: 0.25, sp: 0.8, ph: 1.0, col: [255, 185, 0] },
+      { ch: 1, bx: 0.22, by: 0.75, sp: 0.75, ph: 3.4, col: [255, 140, 10] },
+      { ch: 2, bx: 0.50, by: 0.22, sp: 0.9, ph: 1.7, col: [0, 230, 118] },
+      { ch: 2, bx: 0.50, by: 0.78, sp: 0.85, ph: 4.2, col: [20, 210, 145] },
+      { ch: 3, bx: 0.34, by: 0.48, sp: 1.1, ph: 0.8, col: [41, 121, 255] },
+      { ch: 3, bx: 0.66, by: 0.52, sp: 1.05, ph: 2.9, col: [120, 70, 255] }
+    ];
+
+    const themes = [
+      { id: 'theme-dark', name: 'Клуб', bg: '#0b0a0e' },
+      { id: 'theme-neon', name: 'Неон', bg: '#040308' },
+      { id: 'theme-light', name: 'Стекло', bg: '#f4efe6' }
+    ];
+    let themeIdx = 0;
+
+    document.getElementById('btnTheme').onclick = () => {
+      themeIdx = (themeIdx + 1) % themes.length;
+      document.body.className = themes[themeIdx].id;
+      document.getElementById('btnTheme').textContent = '🎨 Тема: ' + themes[themeIdx].name;
+    };
+
+    document.getElementById('btnFs').onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+    // Цикл отрисовки света на весь экран (с мягким дежурным дыханием, если пока тишина)
+    function renderLoop(now) {
+      const t = now * 0.001;
+      const idle = (Date.now() - lastPacketTime > 2500);
+
+      for (let i = 0; i < 4; i++) {
+        const demoVal = 0.22 + 0.14 * Math.sin(t * (1.2 + i * 0.35) + i * 1.5);
+        const goal = idle ? demoVal : targetLevels[i];
+        levels[i] += (goal - levels[i]) * (goal > levels[i] ? 0.45 : 0.16);
+      }
+
+      ctx.fillStyle = themes[themeIdx].bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = themes[themeIdx].id === 'theme-light' ? 'multiply' : 'lighter';
+
+      const baseR = Math.max(W, H) * 0.28;
+      lamps.forEach(lp => {
+        const val = Math.min(1, Math.max(0.05, levels[lp.ch]));
+        const x = W * (lp.bx + 0.09 * Math.sin(t * lp.sp + lp.ph));
+        const y = H * (lp.by + 0.09 * Math.cos(t * lp.sp * 0.85 + lp.ph));
+        const r = baseR * (0.55 + val * 0.85);
+        const alpha = (themes[themeIdx].id === 'theme-light' ? 0.35 : 0.55) + val * 0.45;
+
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, `rgba(${lp.col[0]},${lp.col[1]},${lp.col[2]},${alpha.toFixed(2)})`);
+        grad.addColorStop(1, `rgba(${lp.col[0]},${lp.col[1]},${lp.col[2]},0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.globalCompositeOperation = 'source-over';
+      requestAnimationFrame(renderLoop);
+    }
+    requestAnimationFrame(renderLoop);
+
+    // Захват и 4-полосный анализ звука с микрофона
+    let micStream = null, audioCtx = null, analysers = [], sens = 1.4;
+    const sensSlider = document.getElementById('sensSlider');
+    sensSlider.oninput = () => {
+      sens = parseFloat(sensSlider.value);
+      document.getElementById('sensVal').textContent = sens.toFixed(1) + 'x';
+    };
+
+    async function initMicrophone(onFrame) {
+      if (micStream) return;
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        video: false
+      });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      const freqs =;
+      analysers = freqs.map((f, idx) => {
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = idx === 0 ? 'lowpass' : (idx === 3 ? 'highpass' : 'bandpass');
+        filter.frequency.value = f;
+        filter.Q.value = 1.1;
+        const an = audioCtx.createAnalyser();
+        an.fftSize = 256;
+        src.connect(filter);
+        filter.connect(an);
+        return an;
+      });
+
+      const buf = new Uint8Array(128);
+      function tick() {
+        const arr = analysers.map(an => {
+          an.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = (buf[i] - 128) / 128;
+            sum += v * v;
+          }
+          return Math.min(1, Math.sqrt(sum / buf.length) * 4.5 * sens);
+        });
+        onFrame(arr);
+        requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    // Определяем роль устройства: если в URL есть #XXXX — это телефон-пульт, иначе — экран ТВ
+    const hashRoom = location.hash.replace(/^#/, '').replace(/[^0-9A-Za-z]/g, '');
+    const isRemote = hashRoom.length >= 4;
+
+    if (!isRemote) {
+      // === РЕЖИМ ЭКРАНА ТВ / ПК ===
+      const roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      document.getElementById('hudRoomCode').textContent = roomCode;
+      document.getElementById('cardRoomCode').textContent = roomCode;
+
+      const remoteUrl = location.href.split('#')[0] + '#' + roomCode;
+      document.getElementById('qrImg').src = 'https://' + 'https://qrserver.com' + '/v1/create-qr-code/?size=260x260&margin=0&data=' + encodeURIComponent(remoteUrl);
+
+      const tvCard = document.getElementById('tvCard');
+      const topHud = document.getElementById('topHud');
+      let hudTimer = null;
+
+      function wakeHud() {
+        topHud.classList.remove('faded');
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => { if (tvCard.classList.contains('hidden')) topHud.classList.add('faded'); }, 6000);
+      }
+      window.addEventListener('mousemove', wakeHud);
+      window.addEventListener('click', wakeHud);
+
+      document.getElementById('btnHideCard').onclick = () => { tvCard.classList.add('hidden'); wakeHud(); };
+      document.getElementById('btnShowQr').onclick = () => { tvCard.classList.remove('hidden'); };
+
+      function applyIncomingLevels(arr, modeLabel) {
+        if (!Array.isArray(arr) || arr.length < 4) return;
+        targetLevels = arr.map(Number);
+        lastPacketTime = Date.now();
+        document.getElementById('connDot').classList.add('live');
+        document.getElementById('connText').textContent = 'Подключено (' + modeLabel + ') • Волна ' + roomCode;
+        if (!tvCard.classList.contains('hidden')) {
+          tvCard.classList.add('hidden');
+          wakeHud();
+        }
+      }
+
+      // 1. Основной канал WebRTC (PeerJS)
+      try {
+        const peer = new Peer('pm-light-tv-' + roomCode);
+        peer.on('connection', conn => {
+          conn.on('data', data => {
+            if (data && data.l) applyIncomingLevels(data.l, 'Wi-Fi Direct');
+          });
+        });
+      } catch (e) {}
+
+      // 2. Резервный канал через Google Apps Script (работает на любом старом ТВ)
+      setInterval(async () => {
+        if (Date.now() - lastPacketTime < 800) return; // Если WebRTC уже шлёт данные, GAS не дёргаем
+        try {
+          const r = await fetch(GAS_RELAY + '?room=' + roomCode + '&t=' + Date.now());
+          const j = await r.json();
+          if (j && j.d) {
+            const parts = j.d.split(',').map(Number);
+            if (parts.length === 4) applyIncomingLevels(parts, 'Облако');
+          }
+        } catch (e) {}
+      }, 350);
+
+      // Кнопка автономного запуска с микрофона самого устройства
+      document.getElementById('btnLocalMic').onclick = async () => {
+        try {
+          await initMicrophone(arr => applyIncomingLevels(arr, 'Микрофон'));
+        } catch (err) {
+          alert('Не удалось получить доступ к микрофону устройства');
+        }
+      };
+    } else {
+      // === РЕЖИМ ПУЛЬТА-МИКРОФОНА НА ТЕЛЕФОНЕ ===
+      document.getElementById('tvCard').classList.add('hidden');
+      document.getElementById('topHud').classList.add('faded');
+      document.getElementById('remotePanel').classList.add('active');
+      document.getElementById('remRoomCode').textContent = hashRoom;
+
+      let rtcConn = null;
+      let rtcReady = false;
+      let latestArr =;
+      let lastGasSend = 0;
+
+      // Пытаемся установить прямое WebRTC-соединение с ТВ
+      try {
+        const peer = new Peer();
+        peer.on('open', () => {
+          rtcConn = peer.connect('pm-light-tv-' + hashRoom, { reliable: false });
+          rtcConn.on('open', () => {
+            rtcReady = true;
+            document.getElementById('remDot').classList.add('live');
+            document.getElementById('remStatusText').textContent = 'Прямая связь с ТВ установлена';
+          });
+        });
+      } catch (e) {}
+
+      setTimeout(() => {
+        if (!rtcReady) {
+          document.getElementById('remDot').classList.add('live');
+          document.getElementById('remStatusText').textContent = 'Связь через облачный ретранслятор';
+        }
+      }, 3000);
+
+      // Резервная отправка в Google Apps Script каждые 300 мс, если WebRTC не поднялся на старом ТВ
+      setInterval(() => {
+        if (rtcReady || !micStream) return;
+        const now = Date.now();
+        if (now - lastGasSend < 300) return;
+        lastGasSend = now;
+        const payload = latestArr.map(v => v.toFixed(2)).join(',');
+        fetch(GAS_RELAY + '?room=' + hashRoom + '&d=' + payload).catch(() => {});
+      }, 300);
+
+      document.getElementById('btnStartMic').onclick = async () => {
+        try {
+          await initMicrophone(arr => {
+            latestArr = arr;
+            for (let i = 0; i < 4; i++) {
+              document.getElementById('bar' + i).style.height = Math.max(10, Math.round(arr[i] * 100)) + '%';
+            }
+            if (rtcReady && rtcConn && rtcConn.open) {
+              rtcConn.send({ l: arr.map(v => Number(v.toFixed(2))) });
+            }
+          });
+          document.getElementById('btnStartMic').textContent = '✅ Микрофон активен';
+          if ('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(() => {});
+        } catch (err) {
+          alert('Разрешите доступ к микрофону в браузере');
+        }
+      };
+
+      const ecoCurtain = document.getElementById('ecoCurtain');
+      document.getElementById('btnEco').onclick = () => ecoCurtain.classList.add('active');
+      ecoCurtain.onclick = () => ecoCurtain.classList.remove('active');
+    }
+  </script>
+</body>
+</html>
