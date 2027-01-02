@@ -909,8 +909,35 @@
       playerStage.classList.toggle('centered-full', playerBottom.classList.contains('hidden-bar'));
     }).observe(playerBottom, { attributes: true, attributeFilter: ['class'] });
 
-    function setDiscSpinning(active) {
-      isTrackPlaying = Boolean(active);
+    let playStartedAt = 0;
+
+    function showDebugTag(text) {
+      let el = document.getElementById('spinDebugTag');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'spinDebugTag';
+        el.style.cssText = 'position:fixed;top:12px;left:12px;z-index:9999;background:rgba(0,0,0,0.82);color:#dfa338;font:12px/1.35 monospace;padding:6px 10px;border-radius:8px;max-width:75vw;pointer-events:none;';
+        document.body.appendChild(el);
+      }
+      el.textContent = text;
+    }
+
+    function setDiscSpinning(active, reason) {
+      const next = Boolean(active);
+      const sec = playStartedAt ? ((Date.now() - playStartedAt) / 1000).toFixed(1) : '0.0';
+      const src = reason || (new Error().stack || '').split('\n')[2] || 'unknown';
+
+      if (!next && isTrackPlaying) {
+        const blocked = (reason !== 'manual' && reason !== 'close' && (Date.now() - playStartedAt < 8000));
+        showDebugTag((blocked ? '[БЛОК] ' : '[СТОП] ') + sec + 'с | ' + src.trim().slice(0, 60));
+        if (blocked) return;
+      }
+
+      if (next) {
+        playStartedAt = Date.now();
+        showDebugTag('[СТАРТ] ' + (reason || 'click'));
+      }
+      isTrackPlaying = next;
       silenceFrames = 0;
       discPhotoWrap.classList.toggle('spinning', isTrackPlaying);
       if (isTrackPlaying) {
@@ -960,7 +987,7 @@
             lastIframeClickTime = Date.now();
             const nextState = !isTrackPlaying;
             if (nextState) audioStartedConfirmed = false;
-            setDiscSpinning(nextState);
+            setDiscSpinning(nextState, 'manual');
             setTimeout(() => { window.focus(); }, 250);
           }
         }, 50);
