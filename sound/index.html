@@ -331,7 +331,6 @@
       }
       tick();
     }
-
     function connectMqttBroker(onReady, onMessage) {
       const brokerUrl = 'wss://' + ['broker', 'emqx', 'io'].join('.') + ':8084/mqtt';
       let attempts = 0;
@@ -341,6 +340,7 @@
           clearInterval(timer);
           const client = mqtt.connect(brokerUrl, {
             clientId: 'pm_' + Math.random().toString(16).slice(2, 10),
+            protocolVersion: 4,
             clean: true,
             reconnectPeriod: 2000
           });
