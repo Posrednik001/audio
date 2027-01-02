@@ -805,7 +805,10 @@
 
       // Авто-остановка вращения диска, если трек закончился и наступила тишина (> 3 сек)
       if (isTrackPlaying && lightAnalysers.length) {
-        if (totalEnergy < 0.02) {
+        if (totalEnergy > 0.08) {
+          silenceFrames = 0;
+          audioStartedConfirmed = true;
+        } else if (totalEnergy < 0.02) {
           silenceFrames++;
           if (silenceFrames > 180) {
             setDiscSpinning(false);
@@ -815,6 +818,7 @@
           silenceFrames = 0;
         }
       }
+
       lightCtx.globalCompositeOperation = 'source-over';
       lightCtx.fillStyle = '#f4f2ee';
       lightCtx.fillRect(0, 0, w, h);
@@ -925,8 +929,8 @@
         await startCameraStream();
       }
     });
-
     let lastIframeClickTime = 0;
+    let audioStartedConfirmed = false;
 
     // 1. Слушаем официальные события старта, паузы и конца трека виджета ВК
     window.addEventListener('message', (e) => {
@@ -934,23 +938,29 @@
       if (e.data.includes('widgets.player.play')) {
         setDiscSpinning(true);
       } else if (e.data.includes('widgets.player.pause') || e.data.includes('widgets.player.stop')) {
-        // Игнорируем служебный stop/pause от ВК во время буферизации сразу после клика
-        if (Date.now() - lastIframeClickTime < 2500) return;
+        if (!audioStartedConfirmed) return;
         setDiscSpinning(false);
       }
     });
 
-    // 2. Переключаем состояние строго по флагу isTrackPlaying при клике в iframe ВК (с защитой от двойного blur при старте аудиопотока)
+    // 2. Переключаем состояние строго по ручному клику в iframe ВК
     window.addEventListener('blur', () => {
       if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
         setTimeout(() => {
           if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
-            if (Date.now() - lastIframeClickTime < 2200) {
+            // Пока трек буферизуется и звук ещё не пошёл — повторный системный blur не останавливает диск
+            if (isTrackPlaying && !audioStartedConfirmed) {
+              setTimeout(() => { window.focus(); }, 250);
+              return;
+            }
+            if (Date.now() - lastIframeClickTime < 600) {
               setTimeout(() => { window.focus(); }, 250);
               return;
             }
             lastIframeClickTime = Date.now();
-            setDiscSpinning(!isTrackPlaying);
+            const nextState = !isTrackPlaying;
+            if (nextState) audioStartedConfirmed = false;
+            setDiscSpinning(nextState);
             setTimeout(() => { window.focus(); }, 250);
           }
         }, 50);
