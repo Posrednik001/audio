@@ -803,12 +803,12 @@
         totalEnergy += lightEnergy[i];
       }
 
-      // Авто-остановка вращения диска, если трек закончился и наступила тишина (> 3 сек)
+      // Авто-остановка вращения диска, если трек реально заиграл, а затем закончился и наступила тишина (> 3 сек)
       if (isTrackPlaying && lightAnalysers.length) {
         if (totalEnergy > 0.08) {
           silenceFrames = 0;
           audioStartedConfirmed = true;
-        } else if (totalEnergy < 0.02) {
+        } else if (audioStartedConfirmed && totalEnergy < 0.02) {
           silenceFrames++;
           if (silenceFrames > 180) {
             setDiscSpinning(false);
