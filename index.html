@@ -229,6 +229,29 @@
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
+
+    /* Адаптация плеера под горизонтальный экран (Smart TV / планшет) */
+    @media (orientation: landscape) {
+      .player-stage {
+        padding-bottom: 105px;
+      }
+      .player-stage.centered-full {
+        padding-bottom: 0;
+      }
+      .disc-photo-wrap {
+        width: min(56vh, 360px);
+        height: min(56vh, 360px);
+      }
+      .player-stage.centered-full .disc-photo-wrap {
+        width: min(72vh, 440px);
+        height: min(72vh, 440px);
+        transition: width 0.4s ease, height 0.4s ease;
+      }
+      .player-bottom {
+        max-width: 540px;
+        gap: 8px;
+      }
+    }
     .modal-close {
       background: #f2f2f2; color: #141210;
       border: 1px solid #dcdcdc;
@@ -548,15 +571,15 @@
           if (regular) validRaysWidths.push(segments.map(s => s.width));
         }
       }
-      if (validRaysWidths.length >= 2) {
+      if (validRaysWidths.length >= 4) {
         const medianWidths = [];
         for (let ringIdx = 0; ringIdx < 14; ringIdx++) {
           medianWidths.push(median(validRaysWidths.map(ray => ray[ringIdx])));
         }
         const wMax = (medianWidths[0] + medianWidths[13]) / 2;
-        const wMin = Math.min(medianWidths[1], ...medianWidths);
+        const wMin = medianWidths[1];
 
-        if (wMax > wMin * 1.18) {
+        if (wMax > wMin * 1.32) {
           const levels = medianWidths.map(w => {
             const norm = (w - wMin) / (wMax - wMin);
             return Math.max(0, Math.min(3, Math.round(norm * 3)));
@@ -601,11 +624,18 @@
         for (const [dx, dy] of offsets) {
           const decodedId = tryDecodeAtCenter(gray, size, baseCx + dx, baseCy + dy, darkRings);
           if (decodedId !== null) {
-            onCodeDetected(decodedId);
+            if (window._lastScanId === decodedId) {
+              window._lastScanId = null;
+              onCodeDetected(decodedId);
+              return;
+            }
+            window._lastScanId = decodedId;
+            if (scanning) scanTimer = setTimeout(analyzeFrame, 40);
             return;
           }
         }
       }
+      window._lastScanId = null;
 
       if (scanning) scanTimer = setTimeout(analyzeFrame, 70);
     }
