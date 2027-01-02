@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Цветомузыка — Живой свет для ТВ и смартфона</title>
+  <script id="mqttLib"></script>
   <script>
-    document.getElementById('peerLib').src = 'https://' + ['unpkg.com', 'peerjs@1.5.4', 'dist', 'peerjs.min.js'].join('/');
+    document.getElementById('mqttLib').src = 'https://' + ['cdn.jsdelivr.net', 'npm', 'mqtt@5.3.5', 'dist', 'mqtt.min.js'].join('/');
   </script>
-
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -177,8 +177,8 @@
     </div>
 
     <div class="slider-box">
-      <label><span>Чувствительность микрофона</span><b id="sensVal">1.4x</b></label>
-      <input type="range" id="sensSlider" min="0.5" max="3.5" step="0.1" value="1.4">
+      <label><span>Усиление сигнала (Авто-подстройка)</span><b id="sensVal">АВТО</b></label>
+      <input type="range" id="sensSlider" min="0" max="4.0" step="0.2" value="0">
     </div>
 
     <div class="btn-row" style="flex-direction:column;gap:10px;">
@@ -280,13 +280,12 @@
       requestAnimationFrame(renderLoop);
     }
     requestAnimationFrame(renderLoop);
-
-    // Захват и 4-полосный анализ звука с микрофона
-    let micStream = null, audioCtx = null, analysers = [], sens = 1.4;
+    // Захват и 4-полосный анализ звука с микрофона + авто-усиление (АРУ)
+    let micStream = null, audioCtx = null, analysers = [], manualGain = 0, autoPeak = 0.12;
     const sensSlider = document.getElementById('sensSlider');
     sensSlider.oninput = () => {
-      sens = parseFloat(sensSlider.value);
-      document.getElementById('sensVal').textContent = sens.toFixed(1) + 'x';
+      manualGain = parseFloat(sensSlider.value);
+      document.getElementById('sensVal').textContent = manualGain === 0 ? 'АВТО' : (manualGain.toFixed(1) + 'x');
     };
 
     async function initMicrophone(onFrame) {
@@ -312,28 +311,54 @@
 
       const buf = new Uint8Array(128);
       function tick() {
-        const arr = analysers.map(an => {
+        const raw = analysers.map(an => {
           an.getByteTimeDomainData(buf);
           let sum = 0;
           for (let i = 0; i < buf.length; i++) {
             const v = (buf[i] - 128) / 128;
             sum += v * v;
           }
-          return Math.min(1, Math.sqrt(sum / buf.length) * 4.5 * sens);
+          return Math.sqrt(sum / buf.length);
         });
+
+        const frameMax = Math.max(...raw, 0.015);
+        autoPeak = frameMax > autoPeak ? (autoPeak * 0.7 + frameMax * 0.3) : (autoPeak * 0.992 + frameMax * 0.008);
+        const effGain = manualGain > 0 ? (manualGain * 4.5) : (0.85 / Math.max(autoPeak, 0.03));
+
+        const arr = raw.map(v => Math.min(1, Math.pow(v * effGain, 1.25)));
         onFrame(arr);
         requestAnimationFrame(tick);
       }
       tick();
     }
 
-    // Определяем роль устройства: если в URL есть #XXXX — это телефон-пульт, иначе — экран ТВ
+    function connectMqttBroker(onReady, onMessage) {
+      const brokerUrl = 'wss://' + ['broker', 'emqx', 'io'].join('.') + ':8084/mqtt';
+      let attempts = 0;
+      const timer = setInterval(() => {
+        attempts++;
+        if (typeof mqtt !== 'undefined') {
+          clearInterval(timer);
+          const client = mqtt.connect(brokerUrl, {
+            clientId: 'pm_' + Math.random().toString(16).slice(2, 10),
+            clean: true,
+            reconnectPeriod: 2000
+          });
+          client.on('connect', () => onReady(client));
+          if (onMessage) client.on('message', onMessage);
+        } else if (attempts > 40) {
+          clearInterval(timer);
+        }
+      }, 150);
+    }
+
     const hashRoom = location.hash.replace(/^#/, '').replace(/[^0-9A-Za-z]/g, '');
     const isRemote = hashRoom.length >= 4;
 
     if (!isRemote) {
       // === РЕЖИМ ЭКРАНА ТВ / ПК ===
       const roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      const topic = 'papermusic/live/' + roomCode;
       document.getElementById('hudRoomCode').textContent = roomCode;
       document.getElementById('cardRoomCode').textContent = roomCode;
 
@@ -361,37 +386,24 @@
         targetLevels = arr.map(Number);
         lastPacketTime = Date.now();
         document.getElementById('connDot').classList.add('live');
-        document.getElementById('connText').textContent = 'Подключено (' + modeLabel + ') • Волна ' + roomCode;
+        document.getElementById('connText').textContent = 'Живой свет (' + modeLabel + ') • Волна ' + roomCode;
         if (!tvCard.classList.contains('hidden')) {
           tvCard.classList.add('hidden');
           wakeHud();
         }
       }
 
-      // 1. Основной канал WebRTC (PeerJS)
-      try {
-        const peer = new Peer('pm-light-tv-' + roomCode);
-        peer.on('connection', conn => {
-          conn.on('data', data => {
-            if (data && data.l) applyIncomingLevels(data.l, 'Wi-Fi Direct');
-          });
-        });
-      } catch (e) {}
+      connectMqttBroker(
+        client => {
+          client.subscribe(topic);
+          document.getElementById('connText').textContent = 'Готов к приёму (WSS) • Код: ' + roomCode;
+        },
+        (t, msg) => {
+          const parts = msg.toString().split(',').map(Number);
+          if (parts.length === 4) applyIncomingLevels(parts, 'WSS 30мс');
+        }
+      );
 
-      // 2. Резервный канал через Google Apps Script (работает на любом старом ТВ)
-      setInterval(async () => {
-        if (Date.now() - lastPacketTime < 800) return; // Если WebRTC уже шлёт данные, GAS не дёргаем
-        try {
-          const r = await fetch(GAS_RELAY + '?room=' + roomCode + '&t=' + Date.now());
-          const j = await r.json();
-          if (j && j.d) {
-            const parts = j.d.split(',').map(Number);
-            if (parts.length === 4) applyIncomingLevels(parts, 'Облако');
-          }
-        } catch (e) {}
-      }, 350);
-
-      // Кнопка автономного запуска с микрофона самого устройства
       document.getElementById('btnLocalMic').onclick = async () => {
         try {
           await initMicrophone(arr => applyIncomingLevels(arr, 'Микрофон'));
@@ -406,50 +418,26 @@
       document.getElementById('remotePanel').classList.add('active');
       document.getElementById('remRoomCode').textContent = hashRoom;
 
-      let rtcConn = null;
-      let rtcReady = false;
-      let latestArr = new Array(0, 0, 0, 0);
-      let lastGasSend = 0;
+      const topic = 'papermusic/live/' + hashRoom;
+      let mqttClient = null;
+      let lastSend = 0;
 
-      // Пытаемся установить прямое WebRTC-соединение с ТВ
-      try {
-        const peer = new Peer();
-        peer.on('open', () => {
-          rtcConn = peer.connect('pm-light-tv-' + hashRoom, { reliable: false });
-          rtcConn.on('open', () => {
-            rtcReady = true;
-            document.getElementById('remDot').classList.add('live');
-            document.getElementById('remStatusText').textContent = 'Прямая связь с ТВ установлена';
-          });
-        });
-      } catch (e) {}
-
-      setTimeout(() => {
-        if (!rtcReady) {
-          document.getElementById('remDot').classList.add('live');
-          document.getElementById('remStatusText').textContent = 'Связь через облачный ретранслятор';
-        }
-      }, 3000);
-
-      // Резервная отправка в Google Apps Script каждые 300 мс, если WebRTC не поднялся на старом ТВ
-      setInterval(() => {
-        if (rtcReady || !micStream) return;
-        const now = Date.now();
-        if (now - lastGasSend < 300) return;
-        lastGasSend = now;
-        const payload = latestArr.map(v => v.toFixed(2)).join(',');
-        fetch(GAS_RELAY + '?room=' + hashRoom + '&d=' + payload).catch(() => {});
-      }, 300);
+      connectMqttBroker(client => {
+        mqttClient = client;
+        document.getElementById('remDot').classList.add('live');
+        document.getElementById('remStatusText').textContent = 'Мгновенный канал (WSS) готов';
+      });
 
       document.getElementById('btnStartMic').onclick = async () => {
         try {
           await initMicrophone(arr => {
-            latestArr = arr;
             for (let i = 0; i < 4; i++) {
               document.getElementById('bar' + i).style.height = Math.max(10, Math.round(arr[i] * 100)) + '%';
             }
-            if (rtcReady && rtcConn && rtcConn.open) {
-              rtcConn.send({ l: arr.map(v => Number(v.toFixed(2))) });
+            const now = Date.now();
+            if (mqttClient && mqttClient.connected && now - lastSend >= 40) {
+              lastSend = now;
+              mqttClient.publish(topic, arr.map(v => v.toFixed(2)).join(','), { qos: 0 });
             }
           });
           document.getElementById('btnStartMic').textContent = '✅ Микрофон активен';
@@ -464,5 +452,6 @@
       ecoCurtain.onclick = () => ecoCurtain.classList.remove('active');
     }
   </script>
+
 </body>
 </html>
