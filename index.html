@@ -940,11 +940,15 @@
       }
     });
 
-    // 2. Переключаем состояние строго по флагу isTrackPlaying при клике в iframe ВК
+    // 2. Переключаем состояние строго по флагу isTrackPlaying при клике в iframe ВК (с защитой от двойного blur при старте аудиопотока)
     window.addEventListener('blur', () => {
       if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
         setTimeout(() => {
           if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+            if (Date.now() - lastIframeClickTime < 2200) {
+              setTimeout(() => { window.focus(); }, 250);
+              return;
+            }
             lastIframeClickTime = Date.now();
             setDiscSpinning(!isTrackPlaying);
             setTimeout(() => { window.focus(); }, 250);
