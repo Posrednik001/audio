@@ -228,30 +228,7 @@
     @keyframes spinVinyl {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
-    }
-
-    /* Адаптация плеера под горизонтальный экран (Smart TV / планшет) */
-    @media (orientation: landscape) {
-      .player-stage {
-        padding-bottom: 105px;
-      }
-      .player-stage.centered-full {
-        padding-bottom: 0;
-      }
-      .disc-photo-wrap {
-        width: min(56vh, 360px);
-        height: min(56vh, 360px);
-      }
-      .player-stage.centered-full .disc-photo-wrap {
-        width: min(72vh, 440px);
-        height: min(72vh, 440px);
-        transition: width 0.4s ease, height 0.4s ease;
-      }
-      .player-bottom {
-        max-width: 540px;
-        gap: 8px;
-      }
-    }
+    }    
     .modal-close {
       background: #f2f2f2; color: #141210;
       border: 1px solid #dcdcdc;
