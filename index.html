@@ -3,1013 +3,459 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-
-  <title>Сканер бумажных пластинок</title>
+  <title>Цветомузыка — Живой свет для ТВ и смартфона</title>
+  <script id="mqttLib"></script>
   <script>
-    const vkApiScript = document.createElement('script');
-    vkApiScript.src = ['https:', '', 'vk.com', 'js', 'api', 'openapi.js?169'].join('/');
-    document.head.appendChild(vkApiScript);
+    document.getElementById('mqttLib').src = 'https://' + ['cdn.jsdelivr.net', 'npm', 'mqtt@5.3.5', 'dist', 'mqtt.min.js'].join('/');
   </script>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100dvh; min-height: 100dvh;
-      overflow: hidden; background: #0e0c0a; color: #f5f0e6;
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0a0e; color: #fff; user-select: none;
+      overscroll-behavior: none;
     }
 
-    /* === ЭКРАН 1: СТАРТОВЫЙ (ЧИСТОЕ ВИДЕО БЕЗ ЗАТЕНЕНИЯ) === */
-    .start-screen {
-      position: fixed; inset: 0; z-index: 10;
-      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-      padding-bottom: calc(14dvh + 20px);
-    }
-    .bg-video {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; z-index: 1;
-    }
-    .gramophone-btn {
-      position: relative; z-index: 3;
-      width: 104px; height: 104px; border-radius: 50%; padding: 0;
-      border: 2.5px solid #e5b567;
-      background: #f4ebd9;
-      box-shadow:
-        0 18px 38px rgba(0, 0, 0, 0.95),
-        0 6px 24px rgba(0, 0, 0, 0.9);
-      cursor: pointer; overflow: hidden;
-      transition: transform 0.18s ease;
-    }
-    .gramophone-btn:active { transform: scale(0.93); }
-    .gramophone-btn img {
-      width: 106%; height: 106%; object-fit: cover;
-      margin: -3% 0 0 -3%; display: block;
-    }
-
-    /* === ЭКРАН 2: СКАНЕР НА ПОСТЕРЕ === */
-    .scanner-screen {
-      position: fixed; inset: 0; z-index: 20;
-      display: none; align-items: center; justify-content: center;
-      background: #141210;
-    }
-    .poster-stage {
-      position: relative;
-      height: 100dvh;
-      width: calc(100dvh * (736 / 1308));
-      max-width: 100vw;
-      max-height: calc(100vw * (1308 / 736));
-      background: url('bg-scanner.jpg') center center / 100% 100% no-repeat;
-    }
-    /* Увеличенное окно сканера, полностью перекрывающее верхнюю пластинку */
-    .circle-scanner {
-      position: absolute;
-      top: 37%;
-      left: 60.7%;
-      width: 61%;
-      aspect-ratio: 1 / 1;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      overflow: hidden;
-      background: #141210;
-      border: 3px solid #dfa338;
-      box-shadow: 0 0 24px rgba(0, 0, 0, 0.75);
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    .circle-scanner.locked {
-      border-color: #1ed760;
-      box-shadow: 0 0 32px rgba(30, 215, 96, 0.75);
-    }
-    .circle-scanner video {
-      width: 100%; height: 100%; object-fit: cover; display: none;
-    }
-    /* Заглушка выключенной камеры с круговой надписью */
-    .camera-off-stub {
-      position: absolute; inset: 0;
-      display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle, #4a4a48 0%, #110f0d 100%);
-    }
-    .camera-off-stub svg {
-      width: 100%; height: 100%;
-    }
-    .vinyl-guide {
-      position: absolute; inset: 0; pointer-events: none;
-      display: none; align-items: center; justify-content: center;
-    }
-    .inner-ring {
-      width: 39%; height: 39%; border-radius: 50%;
-      border: 2px solid rgba(223, 163, 56, 0.95);
-      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
-    }
-
-    /* Жёлтая круглая кнопка камеры строго на яблоке нижней пластинки */
-    .cam-apple-btn {
-      position: absolute;
-      top: 78.6%;
-      left: 51.5%;
-      width: 25%;
-      aspect-ratio: 1 / 1;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      border: 3px solid #f0dcb7;
-      background: #cb3513;
-      color: #f0dcb7 !important;
-      display: flex; align-items: center; justify-content: center;
-      padding: 0; cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
-      z-index: 24;
-    }
-    .cam-apple-btn:active {
-      transform: translate(-50%, -50%) scale(0.92);
-    }
-    .cam-apple-btn.active {
-      background: #c88d24;
-      box-shadow: 0 0 0 4px rgba(223, 163, 56, 0.45), 0 4px 14px rgba(0, 0, 0, 0.6);
-    }
-    .cam-apple-btn svg {
-      width: 52%; height: 52%;
-    }
-
-    .scanner-top-bar {
-      position: fixed; top: 14px; left: 14px; right: 14px; z-index: 25;
-      display: flex; justify-content: flex-start; align-items: center;
-    }
-    .help-btn {
-      background: rgba(18, 15, 12, 0.8); color: #fffaf0;
-      border: 1px solid rgba(223, 163, 56, 0.45); border-radius: 20px;
-      padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
-      backdrop-filter: blur(8px);
-    }
-
-    /* Аккуратная компактная полоска зума внизу */
-    .scanner-bottom-bar {
-      position: fixed; bottom: 24px; left: 20px; right: 20px; z-index: 25;
-      max-width: 320px; margin: 0 auto;
-      display: flex; align-items: center; justify-content: center;
-      background: #2d2c2a; backdrop-filter: blur(10px);
-      border: 1px solid rgb(242 186 43); border-radius: 24px;
-      padding: 6px 10px;
-    }
-    .zoom-bar {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      width: 100%; font-size: 12.5px;
-    }
-    .zoom-bar input[type="range"] { flex: 1; accent-color: #dfa338; margin: 0; }
-    .zoom-min, .zoom-val {
-      color: #dfa338; font-family: monospace; font-weight: 700; min-width: 42px; text-align: center;
-    }
-
-    /* === МОДАЛЬНОЕ ОКНО: ИНФОРМАЦИЯ (СПРАВКА) === */
-    .info-backdrop {
-      display: none; position: fixed; inset: 0; z-index: 90;
-      background: rgba(10, 9, 8, 0.84); backdrop-filter: blur(8px);
-      align-items: center; justify-content: center; padding: 18px;
-    }
-    .info-card {
-      width: 100%; max-width: 370px;
-      background: linear-gradient(170deg, #26211c 0%, #15120f 100%);
-      border-radius: 22px; padding: 20px;
-      border: 1px solid rgba(223, 163, 56, 0.35);
-      color: #f5f0e6; box-shadow: 0 24px 50px rgba(0,0,0,0.85);
-    }
-    .info-header {
-      display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
-    }
-    .info-header h2 { margin: 0; font-size: 18px; color: #dfa338; }
-    .info-body { font-size: 13.5px; line-height: 1.5; color: #d6cfc2; }
-    .info-body ol { padding-left: 18px; margin: 8px 0 0; }
-    .info-body li { margin-bottom: 8px; }
-
-    /* === ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР === */
-    .player-fullscreen {
-      display: none; position: fixed; inset: 0; z-index: 100;
-      width: 100%; height: 100dvh;
-      background: #ffffff;
-      flex-direction: column; justify-content: space-between;
-      padding: 16px 16px 24px;
-    }
+    /* Холст света и матовое стекло */
     #lightCanvas {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      z-index: 1; pointer-events: none; display: block;
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      display: block; z-index: 1;
     }
-    .frosted-glass {
+    .glass-layer {
       position: fixed; inset: 0; z-index: 2; pointer-events: none;
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(42px) saturate(1.4);
+      -webkit-backdrop-filter: blur(42px) saturate(1.4);
+      transition: background 0.5s ease;
     }
-    .player-top {
-      width: 100%; display: flex; justify-content: flex-end; align-items: center; z-index: 4;
-    }
-    .player-fullscreen { overscroll-behavior: none; }
-    .player-stage {
-      position: fixed; inset: 0; z-index: 3; pointer-events: none;
-      display: flex; align-items: center; justify-content: center;
-      width: 100%; height: 100dvh;
-      padding-bottom: 120px;
-      transition: padding-bottom 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .player-stage.centered-full {
-      padding-bottom: 0;
-    }
-    .disc-photo-wrap {
-      pointer-events: auto; cursor: pointer;
-      width: 248px; height: 248px; border-radius: 50%;
-      overflow: hidden;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1.5px rgba(223, 163, 56, 0.35);
-      animation: spinVinyl 8s linear infinite;
-      animation-play-state: paused;
-    }
-    .disc-photo-wrap.spinning {
-      animation-play-state: running;
-    }
-    .disc-photo-wrap img {
-      width: 106%; height: 106%; margin: -3% 0 0 -3%;
-      object-fit: cover; display: block;
-    }
-    @keyframes spinVinyl {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }    
-    .modal-close {
-      background: #f2f2f2; color: #141210;
-      border: 1px solid #dcdcdc;
-      width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer;
-    }
-    .player-bottom {
-      position: relative; z-index: 4;
-      width: 100%; max-width: 420px; margin: 0 auto;
-      display: flex; flex-direction: column; align-items: center; gap: 12px;
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
-    }
-    .player-bottom.hidden-bar {
-      transform: translateY(130%);
-      opacity: 0;
-      pointer-events: none;
-    }
-    .track-caption {
-      width: 100%; text-align: center;
-      padding: 8px 14px;
-      background: #FBFEFC;
-      border-radius: 12px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-    }
-    .modal-title {
-      margin: 0; font-size: 19px; font-weight: 700; color: #666666; line-height: 1.25;
-    }
-    .modal-artist {
-      margin: 5px 0 0; font-size: 14px; font-weight: 500; color: #666666; line-height: 1.3;
-    }
-    #vk-player-box {
-      width: 100%; height: 54px; overflow: hidden;
-      border-radius: 0; background: #fff;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); position: relative;
-    }
-    #vk-player-crop { margin-top: -96px; width: 100%; }
+    body.theme-dark .glass-layer { background: rgba(10, 9, 14, 0.28); }
+    body.theme-neon .glass-layer { background: rgba(5, 4, 10, 0.12); }
+    body.theme-light .glass-layer { background: rgba(248, 244, 236, 0.58); }
 
+    /* Карточка подключения на экране ТВ / ПК */
+    .tv-connect-card {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 10; background: rgba(18, 17, 22, 0.88);
+      backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px; padding: 26px 30px; text-align: center;
+      max-width: 380px; width: 90%; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .tv-connect-card.hidden {
+      opacity: 0; pointer-events: none; transform: translate(-50%, -46%) scale(0.95);
+    }
+    .tv-badge {
+      display: inline-block; background: #dfa338; color: #141210;
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 6px; margin-bottom: 10px; letter-spacing: 0.5px;
+    }
+    .tv-title { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+    .tv-sub { font-size: 13.5px; color: #b8b2a8; line-height: 1.4; margin-bottom: 16px; }
+    .qr-wrap {
+      background: #fff; padding: 12px; border-radius: 14px;
+      display: inline-block; margin-bottom: 12px;
+    }
+    .qr-wrap img { width: 170px; height: 170px; display: block; }
+    .room-code {
+      font-family: monospace; font-size: 26px; font-weight: 800;
+      letter-spacing: 6px; color: #dfa338; margin-bottom: 14px;
+    }
+    .btn-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      border: none; border-radius: 10px; padding: 10px 14px;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .btn-gold { background: #dfa338; color: #141210; }
+    .btn-dark { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .btn:active { transform: scale(0.97); }
+
+    /* Верхняя мини-панель управления на ТВ */
+    .top-hud {
+      position: fixed; top: 16px; left: 16px; right: 16px; z-index: 9;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      transition: opacity 0.4s ease;
+    }
+    .top-hud.faded { opacity: 0; pointer-events: none; }
+    .hud-pill {
+      background: rgba(18, 17, 22, 0.78); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+      padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+      font-size: 12.5px; color: #e5dfd5;
+    }
+    .dot-status { width: 8px; height: 8px; border-radius: 50%; background: #dfa338; }
+    .dot-status.live { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+    /* Экран пульта-микрофона (для смартфона) */
+    .remote-panel {
+      position: fixed; inset: 0; z-index: 20;
+      background: #121116; display: none; flex-direction: column;
+      justify-content: space-between; padding: 22px 20px 28px;
+    }
+    .remote-panel.active { display: flex; }
+    .remote-header { text-align: center; }
+    .remote-status {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #1e1c24; padding: 7px 14px; border-radius: 20px;
+      font-size: 13px; font-weight: 600; margin-top: 8px;
+    }
+    .bars-box {
+      display: flex; justify-content: center; align-items: flex-end;
+      gap: 16px; height: 170px; padding: 20px;
+      background: #19181f; border-radius: 18px; border: 1px solid #2a2833;
+    }
+    .ch-col { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 1; height: 100%; justify-content: flex-end; }
+    .ch-bar {
+      width: 100%; max-width: 44px; min-height: 10px; height: 12%;
+      border-radius: 10px; transition: height 0.06s linear;
+    }
+    .ch-label { font-size: 11px; color: #9e988e; font-weight: 700; }
+    .slider-box {
+      background: #19181f; padding: 14px 16px; border-radius: 14px;
+      border: 1px solid #2a2833;
+    }
+    .slider-box label {
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: #ccc6bc; margin-bottom: 8px;
+    }
+    .slider-box input[type="range"] { width: 100%; accent-color: #dfa338; }
+
+    /* Чёрный экран энергосбережения на телефоне */
+    .eco-curtain {
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: #000; color: #555; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 24px;
+    }
+    .eco-curtain.active { display: flex; }
   </style>
 </head>
-<body>
-  <!-- ЭКРАН 1: СТАРТОВЫЙ (ЧИСТОЕ ВИДЕО + КНОПКА С РАСПЛЫВЧАТОЙ ТЕНЬЮ) -->
-  <div class="start-screen" id="startScreen">
-    <video class="bg-video" id="bgVideo" src="bg-store.mp4" autoplay loop muted playsinline></video>
-    <button type="button" class="gramophone-btn" id="startBtn" aria-label="Перейти к сканеру">
-      <img src="btn-gramophone.jpg" alt="Сканировать">
-    </button>
-  </div>
+<body class="theme-dark">
+  <canvas id="lightCanvas"></canvas>
+  <div class="glass-layer"></div>
 
-  <!-- ЭКРАН 2: ПОСТЕР С ПЛАСТИНКАМИ -->
-  <div class="scanner-screen" id="scannerScreen">
-    <div class="scanner-top-bar">
-      <button type="button" class="help-btn" id="helpBtn">Справка</button>
+  <!-- Верхняя панель ТВ / ПК -->
+  <div class="top-hud" id="topHud">
+    <div class="hud-pill">
+      <span class="dot-status" id="connDot"></span>
+      <span id="connText">Ожидание телефона • Код: <b id="hudRoomCode">----</b></span>
     </div>
-
-    <div class="poster-stage">
-      <!-- Окно сканера на месте верхней чёрной пластинки -->
-      <div class="circle-scanner" id="cameraWrap">
-        <video id="video" playsinline muted></video>
-        <div class="camera-off-stub" id="cameraOffStub">
-          <svg viewBox="0 0 200 200">
-            <defs>
-              <path id="scanTextCircle" d="M 100, 100 m -68, 0 a 68,68 0 1,1 136,0 a 68,68 0 1,1 -136,0" />
-            </defs>
-            <circle cx="100" cy="100" r="36" fill="none" stroke="rgba(223,163,56,0.35)" stroke-width="1.5" />
-            <text fill="#dfa338" font-size="13.5" font-weight="700" letter-spacing="2.2">
-              <textPath href="#scanTextCircle" startOffset="50%" text-anchor="middle">• ВКЛЮЧИТЕ СКАНЕР! •</textPath>
-            </text>
-          </svg>
-        </div>
-        <div class="vinyl-guide" id="vinylGuide">
-          <div class="inner-ring"></div>
-        </div>
-      </div>
-
-      <!-- Жёлтая кнопка включения/выключения камеры на яблоке нижней пластинки -->
-      <button type="button" class="cam-apple-btn" id="camToggleBtn" aria-label="Включить или выключить камеру">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-          <circle cx="12" cy="13" r="4"></circle>
-        </svg>
-      </button>
-    </div>
-
-    <!-- Аккуратная полоска зума без лишних надписей -->
-    <div class="scanner-bottom-bar" id="zoomBar">
-      <div class="zoom-bar">
-        <span class="zoom-min">0.0-x</span>
-        <input type="range" id="zoomRange" min="1" max="4" step="0.1" value="3">
-        <span class="zoom-val" id="zoomVal">3.0x</span>
-      </div>
+    <div class="hud-pill">
+      <button class="btn btn-dark" id="btnTheme">🎨 Тема: Клуб</button>
+      <button class="btn btn-dark" id="btnShowQr">📱 QR</button>
+      <button class="btn btn-dark" id="btnFs">⛶ Экран</button>
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: ИНФОРМАЦИЯ (СПРАВКА) -->
-  <div class="info-backdrop" id="infoModal">
-    <div class="info-card">
-      <div class="info-header">
-        <h2>Информация</h2>
-        <button type="button" class="modal-close" id="closeInfoBtn" title="Закрыть">✕</button>
-      </div>
-      <div class="info-body">
-        <p style="margin-top:0;">Как прослушать пластинку:</p>
-        <ol>
-          <li>Нажмите на красную кнопку со значком камеры в нижней части экрана. Так вы активируете сканер пластинок.</li>
-          <li>Наведите окно сканера на бумажную пластинку так, чтобы её края заполнили весь круг, а центр совпал с внутренним кольцом.</li>
-          <li>При необходимости подстройте приближение ползунком внизу.</li>
-          <li>Сразу после распознавания пластинки вас перебросит на страницу проигрывателя.</li>
-        </ol>
-      </div>
+  <!-- Карточка с QR-кодом на экране ТВ -->
+  <div class="tv-connect-card" id="tvCard">
+    <div class="tv-badge">Режим Smart TV / Экран</div>
+    <div class="tv-title">Подключите телефон как микрофон</div>
+    <div class="tv-sub">Отсканируйте QR-код камерой смартфона и положите телефон рядом с колонкой</div>
+    <div class="qr-wrap"><img id="qrImg" src="" alt="QR"></div>
+    <div class="room-code" id="cardRoomCode">----</div>
+    <div class="btn-row">
+      <button class="btn btn-gold" id="btnLocalMic">🎤 Слушать с этого устройства</button>
+      <button class="btn btn-dark" id="btnHideCard">Скрыть окно</button>
     </div>
   </div>
 
-  <!-- ЭКРАН 3: ПОЛНОЭКРАННЫЙ ПЛЕЕР -->
-  <div class="player-fullscreen" id="playerModal">
-    <canvas id="lightCanvas"></canvas>
-    <div class="frosted-glass"></div>
-    <div class="player-top">
-      <button type="button" class="modal-close" id="closeModalBtn" title="Закрыть">✕</button>
-    </div>
-
-    <div class="player-stage">
-      <div class="disc-photo-wrap" id="discPhotoWrap">
-        <img id="discPhotoImg" src="" alt="Пластинка">
+  <!-- Интерфейс пульта-микрофона (открывается на телефоне по QR) -->
+  <div class="remote-panel" id="remotePanel">
+    <div class="remote-header">
+      <div class="tv-badge">Пульт-микрофон • Волна <span id="remRoomCode">----</span></div>
+      <div class="tv-title">Передача света на экран ТВ</div>
+      <div class="remote-status">
+        <span class="dot-status" id="remDot"></span>
+        <span id="remStatusText">Подключение к телевизору...</span>
       </div>
     </div>
 
-    <div class="player-bottom">
-      <div class="track-caption">
-        <h3 class="modal-title" id="modalTitle"></h3>
-        <p class="modal-artist" id="modalArtist"></p>
-      </div>
-      <div id="vk-player-box"></div>
+    <div class="bars-box">
+      <div class="ch-col"><div class="ch-bar" id="bar0" style="background:#ff2a4b;"></div><span class="ch-label">БАС</span></div>
+      <div class="ch-col"><div class="ch-bar" id="bar1" style="background:#ffb800;"></div><span class="ch-label">НИЗ-СР</span></div>
+      <div class="ch-col"><div class="ch-bar" id="bar2" style="background:#00e676;"></div><span class="ch-label">ВЕРХ-СР</span></div>
+      <div class="ch-col"><div class="ch-bar" id="bar3" style="background:#2979ff;"></div><span class="ch-label">ВЫСОКИЕ</span></div>
+    </div>
+
+    <div class="slider-box">
+      <label><span>Усиление сигнала (Авто-подстройка)</span><b id="sensVal">АВТО</b></label>
+      <input type="range" id="sensSlider" min="0" max="4.0" step="0.2" value="0">
+    </div>
+
+    <div class="btn-row" style="flex-direction:column;gap:10px;">
+      <button class="btn btn-gold" id="btnStartMic" style="padding:14px;font-size:15px;">🎤 Включить микрофон</button>
+      <button class="btn btn-dark" id="btnEco" style="padding:12px;">🌙 Тёмный режим (экономия заряда)</button>
     </div>
   </div>
 
-  <canvas id="procCanvas" style="display:none;"></canvas>
+  <!-- Чёрная шторка энергосбережения на телефоне -->
+  <div class="eco-curtain" id="ecoCurtain">
+    <div style="font-size:15px;margin-bottom:8px;">Микрофон работает, свет передаётся на ТВ</div>
+    <div style="font-size:12px;">Нажмите в любое место экрана, чтобы вернуть кнопки</div>
+  </div>
 
   <script>
-    const startScreen = document.getElementById('startScreen');
-    const bgVideo = document.getElementById('bgVideo');
-    const scannerScreen = document.getElementById('scannerScreen');
-    const video = document.getElementById('video');
-    const cameraWrap = document.getElementById('cameraWrap');
-    const cameraOffStub = document.getElementById('cameraOffStub');
-    const vinylGuide = document.getElementById('vinylGuide');
-    const startBtn = document.getElementById('startBtn');
-    const camToggleBtn = document.getElementById('camToggleBtn');
-    const canvas = document.getElementById('procCanvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const GAS_RELAY = 'https://script.google.com/macros/s/AKfycbwczCGVALPi0ZL8b-1FlgTi0kcP6rBV70AuYzOlvoDW2Pbr777AQzbJHehKsLHHjzJQ/exec';
 
-    const helpBtn = document.getElementById('helpBtn');
-    const infoModal = document.getElementById('infoModal');
-    const closeInfoBtn = document.getElementById('closeInfoBtn');
-    const playerModal = document.getElementById('playerModal');
-    const closeModalBtn = document.getElementById('closeModalBtn');
-    const modalTitle = document.getElementById('modalTitle');
-    const modalArtist = document.getElementById('modalArtist');
-    const vkPlayerBox = document.getElementById('vk-player-box');
-    const playerBottom = document.querySelector('.player-bottom');
-    const discPhotoWrap = document.getElementById('discPhotoWrap');
-    const discPhotoImg = document.getElementById('discPhotoImg');
+    const canvas = document.getElementById('lightCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0;
 
-    let hideBottomTimer = null;
-
-    function startHideTimer() {
-      clearTimeout(hideBottomTimer);
-      hideBottomTimer = setTimeout(() => {
-        if (discPhotoWrap.classList.contains('spinning')) {
-          playerBottom.classList.add('hidden-bar');
-        }
-      }, 15000);
+    function resizeCanvas() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
     }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
 
-    function showPlayerBottom() {
-      playerBottom.classList.remove('hidden-bar');
-      if (discPhotoWrap.classList.contains('spinning')) {
-        startHideTimer();
-      }
-    }
+    // Текущие уровни 4 каналов (бас, низ-ср, верх-ср, высокие) и целевые значения
+    let levels = [0.15, 0.15, 0.15, 0.15];
+    let targetLevels = [0.15, 0.15, 0.15, 0.15];
+    let lastPacketTime = 0;
 
-    function hidePlayerBottom() {
-      clearTimeout(hideBottomTimer);
-      playerBottom.classList.add('hidden-bar');
-    }
+    // 8 цветовых ламп для широкого экрана 16:9
+    const lamps = [
+      { ch: 0, bx: 0.18, by: 0.28, sp: 0.7, ph: 0.0, col: [255, 36, 66] },
+      { ch: 0, bx: 0.82, by: 0.72, sp: 0.6, ph: 2.1, col: [255, 55, 30] },
+      { ch: 1, bx: 0.78, by: 0.25, sp: 0.8, ph: 1.0, col: [255, 185, 0] },
+      { ch: 1, bx: 0.22, by: 0.75, sp: 0.75, ph: 3.4, col: [255, 140, 10] },
+      { ch: 2, bx: 0.50, by: 0.22, sp: 0.9, ph: 1.7, col: [0, 230, 118] },
+      { ch: 2, bx: 0.50, by: 0.78, sp: 0.85, ph: 4.2, col: [20, 210, 145] },
+      { ch: 3, bx: 0.34, by: 0.48, sp: 1.1, ph: 0.8, col: [41, 121, 255] },
+      { ch: 3, bx: 0.66, by: 0.52, sp: 1.05, ph: 2.9, col: [120, 70, 255] }
+    ];
 
-    // Следим за запуском/паузой вращения пластинки, чтобы включать/сбрасывать таймер 15 сек
-    new MutationObserver(() => {
-      if (discPhotoWrap.classList.contains('spinning')) {
-        startHideTimer();
+    const themes = [
+      { id: 'theme-dark', name: 'Клуб', bg: '#0b0a0e' },
+      { id: 'theme-neon', name: 'Неон', bg: '#040308' },
+      { id: 'theme-light', name: 'Стекло', bg: '#f4efe6' }
+    ];
+    let themeIdx = 0;
+
+    document.getElementById('btnTheme').onclick = () => {
+      themeIdx = (themeIdx + 1) % themes.length;
+      document.body.className = themes[themeIdx].id;
+      document.getElementById('btnTheme').textContent = '🎨 Тема: ' + themes[themeIdx].name;
+    };
+
+    document.getElementById('btnFs').onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
       } else {
-        clearTimeout(hideBottomTimer);
+        document.exitFullscreen().catch(() => {});
       }
-    }).observe(discPhotoWrap, { attributes: true, attributeFilter: ['class'] });
+    };
+    // Цикл отрисовки света на весь экран (с мягким дежурным дыханием, если пока тишина)
+    function renderLoop(now) {
+      const t = now * 0.001;
+      const idle = (Date.now() - lastPacketTime > 2500);
 
-    // Тап по пластинке возвращает скрытую нижнюю панель
-    discPhotoWrap.addEventListener('click', () => {
-      if (playerBottom.classList.contains('hidden-bar')) {
-        showPlayerBottom();
+      for (let i = 0; i < 4; i++) {
+        const demoVal = 0.22 + 0.14 * Math.sin(t * (1.2 + i * 0.35) + i * 1.5);
+        const goal = idle ? demoVal : targetLevels[i];
+        levels[i] += (goal - levels[i]) * (goal > levels[i] ? 0.45 : 0.16);
       }
-    });
 
-    // Свайп вниз — скрыть нижний блок, свайп вверх — показать
-    let touchStartY = 0;
-    playerModal.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
-    }, { passive: true });
+      ctx.fillStyle = themes[themeIdx].bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = themes[themeIdx].id === 'theme-light' ? 'multiply' : 'lighter';
 
-    playerModal.addEventListener('touchend', (e) => {
-      if (!touchStartY || !e.changedTouches.length) return;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      touchStartY = 0;
-      if (dy > 45) hidePlayerBottom();
-      else if (dy < -45) showPlayerBottom();
-    }, { passive: true });
+      const baseR = Math.max(W, H) * 0.28;
+      lamps.forEach(lp => {
+        const val = Math.min(1, Math.max(0.05, levels[lp.ch]));
+        const x = W * (lp.bx + 0.09 * Math.sin(t * lp.sp + lp.ph));
+        const y = H * (lp.by + 0.09 * Math.cos(t * lp.sp * 0.85 + lp.ph));
+        const r = baseR * (0.55 + val * 0.85);
+        const alpha = (themes[themeIdx].id === 'theme-light' ? 0.35 : 0.55) + val * 0.45;
 
-    const GAS_ID = 'AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q';
-    const GAS_URL = 'https://script.google.com/macros/s/AKfycbyeES551Cku6FxNujqWTc3GU7tSFpi8px8Nihmet68_pvIF0OdU7GGJDG15B0Y0DOZQ8Q/exec';
- let tracksDB = {};
-    let stream = null;
-    let scanning = false;
-    let scanTimer = null;
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, `rgba(${lp.col[0]},${lp.col[1]},${lp.col[2]},${alpha.toFixed(2)})`);
+        grad.addColorStop(1, `rgba(${lp.col[0]},${lp.col[1]},${lp.col[2]},0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
 
-    async function loadCatalog() {
-      try {
-        const res = await fetch(GAS_URL + '?t=' + Date.now(), {
-          method: 'GET',
-          redirect: 'follow'
+      ctx.globalCompositeOperation = 'source-over';
+      requestAnimationFrame(renderLoop);
+    }
+    requestAnimationFrame(renderLoop);
+    // Захват и 4-полосный анализ звука с микрофона + авто-усиление (АРУ)
+    let micStream = null, audioCtx = null, analysers = [], manualGain = 0, autoPeak = 0.12;
+    const sensSlider = document.getElementById('sensSlider');
+    sensSlider.oninput = () => {
+      manualGain = parseFloat(sensSlider.value);
+      document.getElementById('sensVal').textContent = manualGain === 0 ? 'АВТО' : (manualGain.toFixed(1) + 'x');
+    };
+
+    async function initMicrophone(onFrame) {
+      if (micStream) return;
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        video: false
+      });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      const freqs = new Array(85, 290, 1400, 5200);
+      analysers = freqs.map((f, idx) => {
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = idx === 0 ? 'lowpass' : (idx === 3 ? 'highpass' : 'bandpass');
+        filter.frequency.value = f;
+        filter.Q.value = 1.1;
+        const an = audioCtx.createAnalyser();
+        an.fftSize = 256;
+        src.connect(filter);
+        filter.connect(an);
+        return an;
+      });
+
+      const buf = new Uint8Array(128);
+      function tick() {
+        const raw = analysers.map(an => {
+          an.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = (buf[i] - 128) / 128;
+            sum += v * v;
+          }
+          return Math.sqrt(sum / buf.length);
         });
-        const json = await res.json();
-        if (json && json.status === 'ok' && json.tracks) {
-          tracksDB = json.tracks;
-        }
-      } catch (e) {}
-    }
-    loadCatalog();
 
-    function fromGray2(g) { return g ^ (g >> 1); }
+        const frameMax = Math.max(...raw, 0.015);
+        autoPeak = frameMax > autoPeak ? (autoPeak * 0.7 + frameMax * 0.3) : (autoPeak * 0.992 + frameMax * 0.008);
+        const effGain = manualGain > 0 ? (manualGain * 4.5) : (0.85 / Math.max(autoPeak, 0.03));
 
-    function decodeVinylLevels(levels) {
-      if (levels.length !== 14) return null;
-      if (levels[0] < 2 || levels[13] < 2 || levels[1] > 1) return null;
-
-      let id = 0;
-      for (let i = 10; i >= 2; i--) {
-        id = (id << 2) | fromGray2(levels[i]);
+        const arr = raw.map(v => Math.min(1, Math.pow(v * effGain, 1.25)));
+        onFrame(arr);
+        requestAnimationFrame(tick);
       }
-      if (id < 1 || id > 262143) return null;
-
-      const crcLow = fromGray2(levels[11]);
-      const crcHigh = fromGray2(levels[12]);
-      const readCrc = crcLow | (crcHigh << 2);
-      const expectedCrc = ((id * 5) + (id % 13)) & 15;
-
-      return readCrc === expectedCrc ? id : null;
+      tick();
     }
-
-    function median(arr) {
-      const sorted = [...arr].sort((a, b) => a - b);
-      const mid = Math.floor(sorted.length / 2);
-      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-    }
-
-    function tryDecodeAtCenter(gray, size, cx, cy, darkRings) {
-      const rMin = Math.floor(size * 0.185);
-      const rMax = Math.floor(size * 0.49);
-      const numRays = 16;
-      const validRaysWidths = [];
-
-      for (let rayIdx = 0; rayIdx < numRays; rayIdx++) {
-        const angle = (rayIdx * 2 * Math.PI) / numRays;
-        const cosA = Math.cos(angle);
-        const sinA = Math.sin(angle);
-
-        const profile = [];
-        let minVal = 255, maxVal = 0;
-        for (let r = rMin; r <= rMax; r++) {
-          const x = Math.round(cx + r * cosA);
-          const y = Math.round(cy + r * sinA);
-          if (x < 0 || x >= size || y < 0 || y >= size) break;
-          const lum = gray[y * size + x];
-          profile.push(lum);
-          if (lum < minVal) minVal = lum;
-          if (lum > maxVal) maxVal = lum;
-        }
-
-        if (profile.length < 20 || maxVal - minVal < 14) continue;
-        const thresh = (minVal + maxVal) / 2;
-
-        const segments = [];
-        let inSeg = false;
-        let segStart = 0;
-
-        for (let i = 0; i < profile.length; i++) {
-          const isInk = darkRings ? (profile[i] < thresh) : (profile[i] > thresh);
-          if (isInk && !inSeg) {
-            inSeg = true;
-            segStart = i;
-          } else if ((!isInk || i === profile.length - 1) && inSeg) {
-            inSeg = false;
-            const segEnd = isInk ? i : i - 1;
-            const w = segEnd - segStart + 1;
-            if (w >= 1 && w <= 24) {
-              segments.push({ center: (segStart + segEnd) / 2, width: w });
-            }
-          }
-        }
-
-        if (segments.length === 14) {
-          const totalSpan = segments[13].center - segments[0].center;
-          const step = totalSpan / 13;
-          let regular = true;
-          for (let k = 1; k < 14; k++) {
-            if (Math.abs((segments[k].center - segments[k - 1].center) - step) > step * 0.45) {
-              regular = false;
-              break;
-            }
-          }
-          if (regular) validRaysWidths.push(segments.map(s => s.width));
-        }
-      }
-      if (validRaysWidths.length >= 4) {
-        const medianWidths = [];
-        for (let ringIdx = 0; ringIdx < 14; ringIdx++) {
-          medianWidths.push(median(validRaysWidths.map(ray => ray[ringIdx])));
-        }
-        const wMax = (medianWidths[0] + medianWidths[13]) / 2;
-        const wMin = medianWidths[1];
-
-        if (wMax > wMin * 1.32) {
-          const levels = medianWidths.map(w => {
-            const norm = (w - wMin) / (wMax - wMin);
-            return Math.max(0, Math.min(3, Math.round(norm * 3)));
+    function connectMqttBroker(onReady, onMessage) {
+      const brokerUrl = 'wss://' + ['mqtt', 'eclipseprojects', 'io'].join('.') + ':443/mqtt';
+      let attempts = 0;
+      const timer = setInterval(() => {
+        attempts++;
+        if (typeof mqtt !== 'undefined') {
+          clearInterval(timer);
+          const client = mqtt.connect(brokerUrl, {
+            clientId: 'pm_' + Math.random().toString(16).slice(2, 10),
+            protocolVersion: 4,
+            clean: true,
+            reconnectPeriod: 2000
           });
-          return decodeVinylLevels(levels);
+          client.on('connect', () => onReady(client));
+          if (onMessage) client.on('message', onMessage);
+        } else if (attempts > 40) {
+          clearInterval(timer);
         }
-      }
-      return null;
+      }, 150);
     }
 
-    function analyzeFrame() {
-      if (!scanning || video.readyState < 2) return;
+    const hashRoom = location.hash.replace(/^#/, '').replace(/[^0-9A-Za-z]/g, '');
+    const isRemote = hashRoom.length >= 4;
 
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-      if (!vw || !vh) return;
-      const side = Math.min(vw, vh);
-      const sx = Math.floor((vw - side) / 2);
-      const sy = Math.floor((vh - side) / 2);
+    if (!isRemote) {
+      // === РЕЖИМ ЭКРАНА ТВ / ПК ===
+      const roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      const topic = 'papermusic/live/' + roomCode;
+      document.getElementById('hudRoomCode').textContent = roomCode;
+      document.getElementById('cardRoomCode').textContent = roomCode;
 
-      const size = 480;
-      canvas.width = size;
-      canvas.height = size;
-      ctx.drawImage(video, sx, sy, side, side, 0, 0, size, size);
+      const remoteUrl = location.href.split('#')[0] + '#' + roomCode;
+      const qrHost = ['api', 'qrserver', 'com'].join('.');
+      document.getElementById('qrImg').src = 'https://' + qrHost + '/v1/create-qr-code/?size=260x260&margin=0&data=' + encodeURIComponent(remoteUrl);
 
-      const img = ctx.getImageData(0, 0, size, size).data;
-      const gray = new Uint8Array(size * size);
-      for (let i = 0, p = 0; i < img.length; i += 4, p++) {
-        // Берём минимальный канал RGB для максимального контраста цветных (красных/коралловых) колец
-        gray[p] = Math.min(img[i], img[i + 1], img[i + 2]);
+      const tvCard = document.getElementById('tvCard');
+      const topHud = document.getElementById('topHud');
+      let hudTimer = null;
+
+      function wakeHud() {
+        topHud.classList.remove('faded');
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => { if (tvCard.classList.contains('hidden')) topHud.classList.add('faded'); }, 6000);
       }
+      window.addEventListener('mousemove', wakeHud);
+      window.addEventListener('click', wakeHud);
 
-      const baseCx = size / 2;
-      const baseCy = size / 2;
-        const offsets = [
-        [0 * 1, 0 * 1],
-        [-5, 0], [5, 0], [0, -5], [0, 5],
-        [-4, -4], [4, -4], [-4, 4], [4, 4]
-      ];
+      document.getElementById('btnHideCard').onclick = () => { tvCard.classList.add('hidden'); wakeHud(); };
+      document.getElementById('btnShowQr').onclick = () => { tvCard.classList.remove('hidden'); };
 
-      for (const darkRings of [true, false]) {
-        for (const [dx, dy] of offsets) {
-          const decodedId = tryDecodeAtCenter(gray, size, baseCx + dx, baseCy + dy, darkRings);
-          if (decodedId !== null) {
-            if (window._lastScanId === decodedId) {
-              window._lastScanId = null;
-              onCodeDetected(decodedId);
-              return;
-            }
-            window._lastScanId = decodedId;
-            if (scanning) scanTimer = setTimeout(analyzeFrame, 40);
-            return;
-          }
+      function applyIncomingLevels(arr, modeLabel) {
+        if (!Array.isArray(arr) || arr.length < 4) return;
+        targetLevels = arr.map(Number);
+        lastPacketTime = Date.now();
+        document.getElementById('connDot').classList.add('live');
+        document.getElementById('connText').textContent = 'Живой свет (' + modeLabel + ') • Волна ' + roomCode;
+        if (!tvCard.classList.contains('hidden')) {
+          tvCard.classList.add('hidden');
+          wakeHud();
         }
       }
-      window._lastScanId = null;
 
-      if (scanning) scanTimer = setTimeout(analyzeFrame, 70);
-    }
+      connectMqttBroker(
+        client => {
+          client.subscribe(topic, err => {
+            document.getElementById('connDot').style.background = err ? '#ef4444' : '#38bdf8';
+            document.getElementById('connText').textContent = err
+              ? ('Ошибка канала • Код: ' + roomCode)
+              : ('Готов к приёму (WSS 443) • Код: ' + roomCode);
+          });
+        },
+        (t, msg) => {
+          const parts = msg.toString().split(',').map(Number);
+          if (parts.length === 4) applyIncomingLevels(parts, 'WSS 30мс');
+        }
+      );
 
-    function onCodeDetected(id) {
-      const padded = String(id).padStart(3, '0');
-      let trackData = tracksDB[padded] || tracksDB[String(id)];
-
-      if (!trackData) {
-        if (scanning) scanTimer = setTimeout(analyzeFrame, 200);
-        return;
-      }
-      cameraWrap.classList.add('locked');
-      if (navigator.vibrate) navigator.vibrate(60);
-      stopCameraStream();
-
-      setDiscSpinning(false);
-      discPhotoImg.onerror = () => {
-        if (trackData.image && discPhotoImg.src !== trackData.image) {
-          discPhotoImg.src = trackData.image;
+      document.getElementById('btnLocalMic').onclick = async () => {
+        try {
+          await initMicrophone(arr => applyIncomingLevels(arr, 'Микрофон'));
+        } catch (err) {
+          alert('Не удалось получить доступ к микрофону устройства');
         }
       };
-      discPhotoImg.src = `images/demo_${padded}.jpg`;
+    } else {
+      // === РЕЖИМ ПУЛЬТА-МИКРОФОНА НА ТЕЛЕФОНЕ ===
+      document.getElementById('tvCard').classList.add('hidden');
+      document.getElementById('topHud').classList.add('faded');
+      document.getElementById('remotePanel').classList.add('active');
+      document.getElementById('remRoomCode').textContent = hashRoom;
 
-      modalTitle.innerHTML = trackData.track || `Трек #${padded}`;
-      modalArtist.innerHTML = trackData.artist || '';
+      const topic = 'papermusic/live/' + hashRoom;
+      let mqttClient = null;
+      let lastSend = 0;
 
-      if ('mediaSession' in navigator && trackData.image) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: trackData.track || `Трек #${padded}`,
-          artist: trackData.artist || '',
-          album: trackData.album || '',
-          artwork: [
-            { src: trackData.image, sizes: '1000x1000', type: 'image/jpeg' }
-          ]
-        });
-      }
+      connectMqttBroker(client => {
+        mqttClient = client;
+        document.getElementById('remDot').classList.add('live');
+        document.getElementById('remStatusText').textContent = 'Мгновенный канал (WSS) готов';
+      });
 
-      vkPlayerBox.innerHTML = '';
-      vkPlayerBox.style.display = 'none';
-
-      const srcRaw = String(trackData.sourceA || '').trim();
-      const isVk = (!srcRaw || srcRaw === 'vk' || srcRaw.startsWith('vk:')) && trackData.owner && trackData.id;
-
-      if (isVk && window.VK) {
-        vkPlayerBox.style.height = '54px';
-        vkPlayerBox.style.background = '#FBFEFC';
-        vkPlayerBox.style.borderRadius = '12px';
-        vkPlayerBox.style.filter = 'none';
-        const cropWrap = document.createElement('div');
-        cropWrap.style.mixBlendMode = 'multiply';
-        cropWrap.id = 'vk-player-crop';
-        const widgetId = `vk_playlist_${trackData.owner}_${trackData.id}_${Date.now()}`;
-        const widgetDiv = document.createElement('div');
-        widgetDiv.id = widgetId;
-        cropWrap.appendChild(widgetDiv);
-        vkPlayerBox.appendChild(cropWrap);
-        vkPlayerBox.style.display = 'block';
-
-        VK.Widgets.Playlist(widgetId, Number(trackData.owner), Number(trackData.id), trackData.hash, { mode: 1 });
-      } else if (srcRaw && !srcRaw.startsWith('gd:')) {
-        let audioUrl = srcRaw;
-        if (srcRaw.startsWith('url:')) audioUrl = srcRaw.slice(4).trim();
-        else if (srcRaw.startsWith('yd:')) audioUrl = srcRaw.slice(3).trim();
-
-        if (audioUrl) {
-          vkPlayerBox.style.height = 'auto';
-          vkPlayerBox.style.background = 'transparent';
-          const audio = document.createElement('audio');
-          audio.controls = true;
-          audio.playsInline = true;
-          audio.src = audioUrl;
-          audio.style.cssText = 'width:100%;height:48px;display:block;border-radius:12px;';
-
-          audio.addEventListener('play', () => setDiscSpinning(true));
-          audio.addEventListener('pause', () => setDiscSpinning(false));
-          audio.addEventListener('ended', () => setDiscSpinning(false));
-
-          vkPlayerBox.appendChild(audio);
-          vkPlayerBox.style.display = 'block';
-          audio.play().catch(() => {});
-        }
-      }
-
-      playerModal.style.display = 'flex';
-    }
-
-    function stopCameraStream() {
-      scanning = false;
-      if (scanTimer) {
-        clearTimeout(scanTimer);
-        scanTimer = null;
-      }
-      if (stream) {
-        stream.getTracks().forEach(t => t.stop());
-        stream = null;
-      }
-      video.srcObject = null;
-      video.style.display = 'none';
-      vinylGuide.style.display = 'none';
-      cameraOffStub.style.display = 'flex';
-      camToggleBtn.classList.remove('active');
-    }
-
-    const lightCanvas = document.getElementById('lightCanvas');
-    const lightCtx = lightCanvas.getContext('2d');
-    const LIGHT_SENS = [2.6, 2.3, 2.0, 2.1];
-    const LIGHT_BANDS = [
-      { freq: 85,   q: 1.3, threshold: 0.012, attack: 0.85, release: 0.13 },
-      { freq: 290,  q: 1.4, threshold: 0.011, attack: 0.68, release: 0.15 },
-      { freq: 1400, q: 1.2, threshold: 0.009, attack: 0.60, release: 0.18 },
-      { freq: 5200, q: 1.1, threshold: 0.007, attack: 0.68, release: 0.21 }
-    ];
-    const LIGHT_LAMPS = [
-      { ch: 0, rgb: '245,20,40',  core: '255,95,110',  orbit: 0.28, speed: 0.34,  phase: 0.0,  size: 0.52 },
-      { ch: 0, rgb: '255,55,15',  core: '255,120,85',  orbit: 0.22, speed: -0.24, phase: 3.1,  size: 0.44 },
-      { ch: 1, rgb: '255,165,0',  core: '255,205,60',  orbit: 0.29, speed: 0.29,  phase: 1.57, size: 0.50 },
-      { ch: 1, rgb: '245,130,0',  core: '255,185,50',  orbit: 0.21, speed: -0.31, phase: 4.7,  size: 0.42 },
-      { ch: 2, rgb: '0,185,80',   core: '70,225,135',  orbit: 0.27, speed: 0.37,  phase: 3.14, size: 0.48 },
-      { ch: 2, rgb: '0,165,115',  core: '80,215,165',  orbit: 0.22, speed: -0.22, phase: 0.8,  size: 0.40 },
-      { ch: 3, rgb: '20,90,255',  core: '95,150,255',  orbit: 0.30, speed: 0.32,  phase: 4.71, size: 0.50 },
-      { ch: 3, rgb: '55,65,245',  core: '120,135,255', orbit: 0.20, speed: -0.27, phase: 2.2,  size: 0.42 }
-    ];
-    const lightEnergy = new Float32Array(4);
-    const lightAvg = new Float32Array(4);
-    lightAvg.fill(0.006);
-
-    let micAudioCtx = null;
-    let micStream = null;
-    let lightAnalysers = [];
-    let lightTimeData = [];
-    let lightRaf = null;
-    let silenceFrames = 0;
-
-    function stopLightMic() {
-      if (lightRaf) { cancelAnimationFrame(lightRaf); lightRaf = null; }
-      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-      if (micAudioCtx) { micAudioCtx.close().catch(() => {}); micAudioCtx = null; }
-      lightAnalysers = [];
-      lightTimeData = [];
-      silenceFrames = 0;
-    }
-
-    async function initLightMic() {
-      if (micStream) return;
-      try {
-        micStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          video: false
-        });
-        micAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (micAudioCtx.state === 'suspended') await micAudioCtx.resume();
-        const src = micAudioCtx.createMediaStreamSource(micStream);
-        const preGain = micAudioCtx.createGain();
-        preGain.gain.value = 3.2;
-        src.connect(preGain);
-
-        lightAnalysers = LIGHT_BANDS.map((b) => {
-          const f = micAudioCtx.createBiquadFilter();
-          f.type = 'bandpass'; f.frequency.value = b.freq; f.Q.value = b.q;
-          const a = micAudioCtx.createAnalyser();
-          a.fftSize = 512; a.smoothingTimeConstant = 0.2;
-          preGain.connect(f); f.connect(a);
-          lightTimeData.push(new Float32Array(a.fftSize));
-          return a;
-        });
-      } catch (e) {}
-    }
-
-    function renderLightLoop(nowMs) {
-      if (playerModal.style.display !== 'flex') {
-        lightRaf = null;
-        return;
-      }
-      lightRaf = requestAnimationFrame(renderLightLoop);
-
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(window.innerWidth * dpr);
-      const h = Math.round(window.innerHeight * dpr);
-      if (lightCanvas.width !== w || lightCanvas.height !== h) {
-        lightCanvas.width = w; lightCanvas.height = h;
-      }
-      const minDim = Math.min(w, h);
-      const t = nowMs * 0.001;
-
-      let totalEnergy = 0;
-      for (let i = 0; i < 4; i++) {
-        let rms = 0;
-        if (lightAnalysers[i]) {
-          lightAnalysers[i].getFloatTimeDomainData(lightTimeData[i]);
-          let sum = 0;
-          const arr = lightTimeData[i];
-          for (let j = 0; j < arr.length; j++) sum += arr[j] * arr[j];
-          rms = Math.sqrt(sum / arr.length);
-        }
-        lightAvg[i] = lightAvg[i] * 0.94 + rms * 0.06;
-        const dynamicBase = Math.max(LIGHT_BANDS[i].threshold, lightAvg[i] * 0.92);
-        const over = Math.max(0, rms - dynamicBase * 0.85);
-        const rawLevel = (over / dynamicBase) * (LIGHT_SENS[i] * 0.75);
-        const target = rawLevel > 0.03 ? Math.min(1.0, Math.pow(rawLevel, 1.55)) : 0;
-        const rate = target > lightEnergy[i] ? LIGHT_BANDS[i].attack : LIGHT_BANDS[i].release;
-        lightEnergy[i] += (target - lightEnergy[i]) * rate;
-        if (lightEnergy[i] < 0.004) lightEnergy[i] = 0;
-        totalEnergy += lightEnergy[i];
-      }
-
-      // Авто-остановка вращения диска после реального старта музыки и тишины > 5 сек в конце трека
-      if (isTrackPlaying && lightAnalysers.length) {
-        if (totalEnergy > 0.25) {
-          silenceFrames = 0;
-          audioStartedConfirmed = true;
-        } else if (audioStartedConfirmed && totalEnergy < 0.02) {
-          silenceFrames++;
-          if (silenceFrames > 300) {
-            setDiscSpinning(false);
-            silenceFrames = 0;
-          }
-        } else {
-          silenceFrames = 0;
-        }
-      }
-
-      lightCtx.globalCompositeOperation = 'source-over';
-      lightCtx.fillStyle = '#f4f2ee';
-      lightCtx.fillRect(0, 0, w, h);
-
-      lightCtx.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < LIGHT_LAMPS.length; i++) {
-        const lamp = LIGHT_LAMPS[i];
-        const energy = lightEnergy[lamp.ch];
-        if (energy <= 0.005) continue;
-
-        const angle = t * lamp.speed + lamp.phase;
-        const cx = w * 0.5 + Math.cos(angle) * (minDim * lamp.orbit);
-        const cy = h * 0.46 + Math.sin(angle * 0.92) * (minDim * lamp.orbit * 1.1);
-        const radius = minDim * lamp.size * (0.78 + energy * 0.52);
-        const alpha = Math.min(0.95, energy * 0.95);
-
-        const grad = lightCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-        grad.addColorStop(0.0,  `rgba(${lamp.rgb}, ${alpha.toFixed(3)})`);
-        grad.addColorStop(0.42, `rgba(${lamp.rgb}, ${(alpha * 0.72).toFixed(3)})`);
-        grad.addColorStop(0.75, `rgba(${lamp.core}, ${(alpha * 0.30).toFixed(3)})`);
-        grad.addColorStop(1.0,  `rgba(${lamp.rgb}, 0)`);
-
-        lightCtx.fillStyle = grad;
-        lightCtx.beginPath();
-        lightCtx.arc(cx, cy, radius, 0, Math.PI * 2);
-        lightCtx.fill();
-      }
-    }
-
-    async function startCameraStream() {
-      try {
-        cameraWrap.classList.remove('locked');
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 1280 }
-          },
-          audio: false
-        });
-
-        video.srcObject = stream;
-        await video.play();
-
-        cameraOffStub.style.display = 'none';
-        video.style.display = 'block';
-        vinylGuide.style.display = 'flex';
-        camToggleBtn.classList.add('active');
-
-        const track = stream.getVideoTracks()[0];
-        const caps = track.getCapabilities ? track.getCapabilities() : {};
-        const zoomRange = document.getElementById('zoomRange');
-        const zoomVal = document.getElementById('zoomVal');
-
-        if (caps.zoom) {
-          zoomRange.min = caps.zoom.min;
-          zoomRange.max = Math.min(4, caps.zoom.max);
-          const initZ = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 3.0));
-          zoomRange.value = initZ;
-          zoomVal.textContent = initZ.toFixed(1) + 'x';
-          await track.applyConstraints({ advanced: [{ zoom: initZ }] }).catch(() => {});
-
-          zoomRange.oninput = () => {
-            const val = parseFloat(zoomRange.value);
-            zoomVal.textContent = val.toFixed(1) + 'x';
-            track.applyConstraints({ advanced: [{ zoom: val }] }).catch(() => {});
-          };
-        }
-
-        scanning = true;
-        analyzeFrame();
-      } catch {
-        stopCameraStream();
-      }
-    }
-
-    startBtn.addEventListener('click', () => {
-      if (bgVideo) bgVideo.pause();
-      startScreen.style.display = 'none';
-      stopCameraStream();
-      scannerScreen.style.display = 'flex';
-    });
-    const playerStage = document.querySelector('.player-stage');
-    let isTrackPlaying = false;
-
-    // Синхронизируем сдвиг пластинки строго в центр, когда нижний блок уезжает
-    new MutationObserver(() => {
-      playerStage.classList.toggle('centered-full', playerBottom.classList.contains('hidden-bar'));
-    }).observe(playerBottom, { attributes: true, attributeFilter: ['class'] });
-
-    let playStartedAt = 0;
-
-    function setDiscSpinning(active, reason) {
-      const next = Boolean(active);
-      if (!next && reason !== 'manual' && reason !== 'close' && (Date.now() - playStartedAt < 8000)) {
-        return;
-      }
-      if (next) playStartedAt = Date.now();
-      isTrackPlaying = next;
-      silenceFrames = 0;
-      discPhotoWrap.classList.toggle('spinning', isTrackPlaying);
-      if (isTrackPlaying) {
-        startHideTimer();
-        if (!lightRaf) renderLightLoop(performance.now());
-      } else {
-        clearTimeout(hideBottomTimer);
-      }
-    }
-
-    camToggleBtn.addEventListener('click', async () => {
-      if (stream) {
-        stopCameraStream();
-      } else {
-        await initLightMic();
-        await startCameraStream();
-      }
-    });
-    let lastIframeClickTime = 0;
-    let audioStartedConfirmed = false;
-
-    // 1. Слушаем официальные события старта, паузы и конца трека виджета ВК
-    window.addEventListener('message', (e) => {
-      if (!e.data || typeof e.data !== 'string') return;
-      if (e.data.includes('widgets.player.play')) {
-        setDiscSpinning(true);
-      } else if (e.data.includes('widgets.player.pause') || e.data.includes('widgets.player.stop')) {
-        if (!audioStartedConfirmed) return;
-        setDiscSpinning(false);
-      }
-    });
-
-    // 2. Переключаем состояние строго по ручному клику в iframe ВК
-    window.addEventListener('blur', () => {
-      if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
-        setTimeout(() => {
-          if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
-            // Пока трек буферизуется и звук ещё не пошёл — повторный системный blur не останавливает диск
-            if (isTrackPlaying && !audioStartedConfirmed) {
-              setTimeout(() => { window.focus(); }, 250);
-              return;
+      document.getElementById('btnStartMic').onclick = async () => {
+        try {
+          await initMicrophone(arr => {
+            for (let i = 0; i < 4; i++) {
+              document.getElementById('bar' + i).style.height = Math.max(10, Math.round(arr[i] * 100)) + '%';
             }
-            if (Date.now() - lastIframeClickTime < 600) {
-              setTimeout(() => { window.focus(); }, 250);
-              return;
+            const now = Date.now();
+            if (mqttClient && mqttClient.connected && now - lastSend >= 40) {
+              lastSend = now;
+              mqttClient.publish(topic, arr.map(v => v.toFixed(2)).join(','), { qos: 0 });
             }
-            lastIframeClickTime = Date.now();
-            const nextState = !isTrackPlaying;
-            if (nextState) audioStartedConfirmed = false;
-            setDiscSpinning(nextState, 'manual');
-            setTimeout(() => { window.focus(); }, 250);
-          }
-        }, 50);
-      }
-    });
+          });
+          document.getElementById('btnStartMic').textContent = '✅ Микрофон активен';
+          if ('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(() => {});
+        } catch (err) {
+          alert('Разрешите доступ к микрофону в браузере');
+        }
+      };
 
-    closeModalBtn.addEventListener('click', () => {
-      const audio = vkPlayerBox.querySelector('audio');
-      if (audio) { audio.pause(); audio.removeAttribute('src'); }
-      clearTimeout(hideBottomTimer);
-      playerBottom.classList.remove('hidden-bar');
-      playerStage.classList.remove('centered-full');
-      setDiscSpinning(false);
-      stopLightMic();
-      playerModal.style.display = 'none';
-      vkPlayerBox.innerHTML = '';
-      cameraWrap.classList.remove('locked');
-      stopCameraStream();
-      scannerScreen.style.display = 'flex';
-    });
-
-    helpBtn.addEventListener('click', () => { infoModal.style.display = 'flex'; });
-    closeInfoBtn.addEventListener('click', () => { infoModal.style.display = 'none'; });
-    infoModal.addEventListener('click', (e) => {
-      if (e.target === infoModal) infoModal.style.display = 'none';
-    });
+      const ecoCurtain = document.getElementById('ecoCurtain');
+      document.getElementById('btnEco').onclick = () => ecoCurtain.classList.add('active');
+      ecoCurtain.onclick = () => ecoCurtain.classList.remove('active');
+    }
   </script>
+
 </body>
 </html>
