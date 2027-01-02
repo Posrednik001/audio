@@ -191,7 +191,7 @@
   </div>
 
   <script>
-    const GAS_RELAY = 'https://' + 'script.google.com' + '/macros/s/AKfycbwczCGVALPi0ZL8b-1FlgTi0kcP6rBV70AuYzOlvoDW2Pbr777AQzbJHehKsLHHjzJQ/exec';
+    const GAS_RELAY = 'https://script.google.com/macros/s/AKfycbwczCGVALPi0ZL8b-1FlgTi0kcP6rBV70AuYzOlvoDW2Pbr777AQzbJHehKsLHHjzJQ/exec';
 
     const canvas = document.getElementById('lightCanvas');
     const ctx = canvas.getContext('2d');
@@ -335,7 +335,7 @@
       document.getElementById('cardRoomCode').textContent = roomCode;
 
       const remoteUrl = location.href.split('#')[0] + '#' + roomCode;
-      document.getElementById('qrImg').src = 'https://' + 'https://qrserver.com' + '/v1/create-qr-code/?size=260x260&margin=0&data=' + encodeURIComponent(remoteUrl);
+      document.getElementById('qrImg').src = 'https://https://qrserver.com/v1/create-qr-code/?size=260x260&margin=0&data=' + encodeURIComponent(remoteUrl);
 
       const tvCard = document.getElementById('tvCard');
       const topHud = document.getElementById('topHud');
