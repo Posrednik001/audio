@@ -504,7 +504,7 @@
           if (lum > maxVal) maxVal = lum;
         }
 
-        if (profile.length < 20 || maxVal - minVal < 22) continue;
+        if (profile.length < 20 || maxVal - minVal < 14) continue;
         const thresh = (minVal + maxVal) / 2;
 
         const segments = [];
@@ -539,16 +539,15 @@
           if (regular) validRaysWidths.push(segments.map(s => s.width));
         }
       }
-
       if (validRaysWidths.length >= 2) {
         const medianWidths = [];
         for (let ringIdx = 0; ringIdx < 14; ringIdx++) {
           medianWidths.push(median(validRaysWidths.map(ray => ray[ringIdx])));
         }
         const wMax = (medianWidths[0] + medianWidths[13]) / 2;
-        const wMin = medianWidths[1];
+        const wMin = Math.min(medianWidths[1], ...medianWidths);
 
-        if (wMax > wMin * 1.35) {
+        if (wMax > wMin * 1.18) {
           const levels = medianWidths.map(w => {
             const norm = (w - wMin) / (wMax - wMin);
             return Math.max(0, Math.min(3, Math.round(norm * 3)));
@@ -569,7 +568,7 @@
       const sx = Math.floor((vw - side) / 2);
       const sy = Math.floor((vh - side) / 2);
 
-      const size = 380;
+      const size = 480;
       canvas.width = size;
       canvas.height = size;
       ctx.drawImage(video, sx, sy, side, side, 0, 0, size, size);
@@ -577,7 +576,8 @@
       const img = ctx.getImageData(0, 0, size, size).data;
       const gray = new Uint8Array(size * size);
       for (let i = 0, p = 0; i < img.length; i += 4, p++) {
-        gray[p] = (img[i] * 77 + img[i + 1] * 150 + img[i + 2] * 29) >> 8;
+        // Берём минимальный канал RGB для максимального контраста цветных (красных/коралловых) колец
+        gray[p] = Math.min(img[i], img[i + 1], img[i + 2]);
       }
 
       const baseCx = size / 2;
@@ -803,14 +803,14 @@
         totalEnergy += lightEnergy[i];
       }
 
-      // Авто-остановка вращения диска, если трек реально заиграл, а затем закончился и наступила тишина (> 3 сек)
+      // Авто-остановка вращения диска после реального старта музыки и тишины > 5 сек в конце трека
       if (isTrackPlaying && lightAnalysers.length) {
-        if (totalEnergy > 0.08) {
+        if (totalEnergy > 0.25) {
           silenceFrames = 0;
           audioStartedConfirmed = true;
         } else if (audioStartedConfirmed && totalEnergy < 0.02) {
           silenceFrames++;
-          if (silenceFrames > 180) {
+          if (silenceFrames > 300) {
             setDiscSpinning(false);
             silenceFrames = 0;
           }
@@ -911,32 +911,12 @@
 
     let playStartedAt = 0;
 
-    function showDebugTag(text) {
-      let el = document.getElementById('spinDebugTag');
-      if (!el) {
-        el = document.createElement('div');
-        el.id = 'spinDebugTag';
-        el.style.cssText = 'position:fixed;top:12px;left:12px;z-index:9999;background:rgba(0,0,0,0.82);color:#dfa338;font:12px/1.35 monospace;padding:6px 10px;border-radius:8px;max-width:75vw;pointer-events:none;';
-        document.body.appendChild(el);
-      }
-      el.textContent = text;
-    }
-
     function setDiscSpinning(active, reason) {
       const next = Boolean(active);
-      const sec = playStartedAt ? ((Date.now() - playStartedAt) / 1000).toFixed(1) : '0.0';
-      const src = reason || (new Error().stack || '').split('\n')[2] || 'unknown';
-
-      if (!next && isTrackPlaying) {
-        const blocked = (reason !== 'manual' && reason !== 'close' && (Date.now() - playStartedAt < 8000));
-        showDebugTag((blocked ? '[БЛОК] ' : '[СТОП] ') + sec + 'с | ' + src.trim().slice(0, 60));
-        if (blocked) return;
+      if (!next && reason !== 'manual' && reason !== 'close' && (Date.now() - playStartedAt < 8000)) {
+        return;
       }
-
-      if (next) {
-        playStartedAt = Date.now();
-        showDebugTag('[СТАРТ] ' + (reason || 'click'));
-      }
+      if (next) playStartedAt = Date.now();
       isTrackPlaying = next;
       silenceFrames = 0;
       discPhotoWrap.classList.toggle('spinning', isTrackPlaying);
