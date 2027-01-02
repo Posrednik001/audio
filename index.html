@@ -926,12 +926,16 @@
       }
     });
 
+    let lastIframeClickTime = 0;
+
     // 1. Слушаем официальные события старта, паузы и конца трека виджета ВК
     window.addEventListener('message', (e) => {
       if (!e.data || typeof e.data !== 'string') return;
       if (e.data.includes('widgets.player.play')) {
         setDiscSpinning(true);
       } else if (e.data.includes('widgets.player.pause') || e.data.includes('widgets.player.stop')) {
+        // Игнорируем служебный stop/pause от ВК во время буферизации сразу после клика
+        if (Date.now() - lastIframeClickTime < 2500) return;
         setDiscSpinning(false);
       }
     });
@@ -941,6 +945,7 @@
       if (playerModal.style.display === 'flex' && vkPlayerBox.querySelector('iframe')) {
         setTimeout(() => {
           if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+            lastIframeClickTime = Date.now();
             setDiscSpinning(!isTrackPlaying);
             setTimeout(() => { window.focus(); }, 250);
           }
