@@ -199,6 +199,7 @@
     .player-top {
       width: 100%; display: flex; justify-content: flex-end; align-items: center; z-index: 4;
     }
+    .player-fullscreen { overscroll-behavior: none; }
     .player-stage {
       position: fixed; inset: 0; z-index: 3; pointer-events: none;
       display: flex; align-items: center; justify-content: center;
@@ -210,6 +211,7 @@
       padding-bottom: 0;
     }
     .disc-photo-wrap {
+      pointer-events: auto; cursor: pointer;
       width: 248px; height: 248px; border-radius: 50%;
       overflow: hidden;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1.5px rgba(223, 163, 56, 0.35);
@@ -419,6 +421,13 @@
         clearTimeout(hideBottomTimer);
       }
     }).observe(discPhotoWrap, { attributes: true, attributeFilter: ['class'] });
+
+    // Тап по пластинке возвращает скрытую нижнюю панель
+    discPhotoWrap.addEventListener('click', () => {
+      if (playerBottom.classList.contains('hidden-bar')) {
+        showPlayerBottom();
+      }
+    });
 
     // Свайп вниз — скрыть нижний блок, свайп вверх — показать
     let touchStartY = 0;
