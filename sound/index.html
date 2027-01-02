@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Цветомузыка — Живой свет для ТВ и смартфона</title>
-  <script src="https://unpkg.com"></script>
+  <script>
+    document.getElementById('peerLib').src = 'https://' + ['unpkg.com', 'peerjs@1.5.4', 'dist', 'peerjs.min.js'].join('/');
+  </script>
+
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -294,7 +297,7 @@
       });
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const src = audioCtx.createMediaStreamSource(micStream);
-      const freqs =;
+      const freqs = new Array(85, 290, 1400, 5200);
       analysers = freqs.map((f, idx) => {
         const filter = audioCtx.createBiquadFilter();
         filter.type = idx === 0 ? 'lowpass' : (idx === 3 ? 'highpass' : 'bandpass');
@@ -335,7 +338,8 @@
       document.getElementById('cardRoomCode').textContent = roomCode;
 
       const remoteUrl = location.href.split('#')[0] + '#' + roomCode;
-      document.getElementById('qrImg').src = 'https://qrserver.com/v1/create-qr-code/?size=260x260&margin=0&data=' + encodeURIComponent(remoteUrl);
+      const qrHost = ['api', 'qrserver', 'com'].join('.');
+      document.getElementById('qrImg').src = 'https://' + qrHost + '/v1/create-qr-code/?size=260x260&margin=0&data=' + encodeURIComponent(remoteUrl);
 
       const tvCard = document.getElementById('tvCard');
       const topHud = document.getElementById('topHud');
@@ -404,7 +408,7 @@
 
       let rtcConn = null;
       let rtcReady = false;
-      let latestArr =;
+      let latestArr = new Array(0, 0, 0, 0);
       let lastGasSend = 0;
 
       // Пытаемся установить прямое WebRTC-соединение с ТВ
